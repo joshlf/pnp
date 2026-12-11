@@ -1,0 +1,1571 @@
+/-
+Copyright (c) 2026 Josh Liebow-Feeser.
+Licensed under either of Apache License, Version 2.0 or MIT license at your option.
+-/
+import PNP.BEGY19RepairedNextFarkasCase2Certs
+
+/-!
+# Case-2b (`w* > 2m`) Farkas Leaf Helpers (arith_c2_a1, part a) (BEGY '19 §4)
+
+Kernel-checked Case-2b leaf helpers (3 x 27 branches) for `arith_c2_a1`.
+
+Reference: Mark Braverman, Klim Efremenko, Ran Gelles, and Michael A. Yitayew, *Optimal Short-Circuit
+Resilient Formulas* (*CCC 2019*, LIPIcs Vol. 137, pp. 10:1–10:22,
+`https://doi.org/10.4230/LIPIcs.CCC.2019.10`; full version `arXiv:1807.05014v2`,
+`https://doi.org/10.48550/arXiv.1807.05014`).
+-/
+
+set_option autoImplicit false
+set_option linter.unusedSimpArgs false
+set_option linter.unusedSectionVars false
+
+namespace PNP.BEGY19RepairedNextFarkasCase2A1a
+
+open FarkasPos
+open PNP.BEGY19RepairedNextFarkasCase2Defs
+open PNP.BEGY19RepairedNextFarkasCase2CertsA
+open PNP.BEGY19RepairedNextFarkasCase2CertsB
+open PNP.BEGY19RepairedNextFarkasCase2CertsC
+open PNP.BEGY19RepairedNextFarkasCase2Certs
+
+set_option linter.unusedVariables false
+
+/-- Case-2b leaf helper (`lMode = 0`, `uAskIn = True`). -/
+theorem arith_c2_a1_leaf_0_T
+    (L m uA1 cA1 uB1 cB1 uA_in uB_in uA_out cA_out uB_out cB_out d_out d_out_leM strad_fb bothTT remA remB eA_uu
+      eA_uc eA_cu eA_cc eB_uu eB_uc eB_cu eB_cc cA_notA2 cA_0_ff mA_1 uA_fb_u uA_fb_c cA_1 cA_fb_c cA_fb_u
+      uA_sk_ff cB_0_ff mB_1 uB_fb_u uB_fb_c cB_1 cB_fb_c cB_fb_u uB_sk_ff n_out TT_all remA_all remB_all eAa_uu
+      eAa_uc eAa_cu eAa_cc eBa_uu eBa_uc eBa_cu eBa_cc cA_0_ffa mA_all uA_fb_ua uA_fb_ca cA_1_all cA_fb_ca
+      cA_fb_ua uA_sk_ffa cB_0_ffa mB_all uB_fb_ua uB_fb_ca cB_1_all cB_fb_ca cB_fb_ua uB_sk_ffa : Nat)
+    (hL : 1 ≤ L)
+    (hmA : uA1 + cA1 = m) (hmB : uB1 + cB1 = m)
+    (hbA : cA1 + (cA_notA2 + eA_uc + eA_cc) + cA_out + L ≤ m)
+    (hbB : cB1 + ((cB_1 + cB_fb_c + cB_fb_u + cB_0_ff + eB_cu + eB_cc) + eB_uc + eB_cc) + cB_out + L ≤ m)
+    (hk_globA : uA1 + eA_uu + eA_uc + eA_cu + eB_uu + eB_uc + eB_cu + 1 ≤
+      cB1 + ((cB_1 + cB_fb_c + cB_fb_u + cB_0_ff + eB_cu + eB_cc) + eB_uc + eB_cc) + (cA_notA2 + eA_uc + eA_cc) +
+       L)
+    (hk_globB : uB1 + eA_uu + eA_uc + eA_cu + eB_uu + eB_uc + eB_cu + 1 ≤
+      cA1 + (cA_notA2 + eA_uc + eA_cc) + ((cB_1 + cB_fb_c + cB_fb_u + cB_0_ff + eB_cu + eB_cc) + eB_uc + eB_cc) +
+       L)
+    (hrcA_in : uA_in + (cA_notA2 + eA_uc + eA_cc) = bothTT + (uA_sk_ff + cA_0_ff) +
+      2 * (eA_uu + eA_uc + eA_cu + eA_cc) + (eB_uu + eB_uc + eB_cu + eB_cc) + remA)
+    (hrcB_in : uB_in + ((cB_1 + cB_fb_c + cB_fb_u + cB_0_ff + eB_cu + eB_cc) + eB_uc + eB_cc) = bothTT +
+      (uA_sk_ff + cA_0_ff) + (eA_uu + eA_uc + eA_cu + eA_cc) + 2 * (eB_uu + eB_uc + eB_cu + eB_cc) + remB)
+    (hw_tot : n_out + 2 * bothTT + 2 * (uA_sk_ff + cA_0_ff) + 3 * (eA_uu + eA_uc + eA_cu + eA_cc) +
+      3 * (eB_uu + eB_uc + eB_cu + eB_cc) + remA + remB = 3 * m)
+    (hw_gt2m : 1 ≤ 2 * bothTT + 2 * (uA_sk_ff + cA_0_ff) + 3 * (eA_uu + eA_uc + eA_cu + eA_cc) +
+      3 * (eB_uu + eB_uc + eB_cu + eB_cc) + remA + remB)
+    (hep_all : 2 * TT_all + 2 * (uA_sk_ffa + cA_0_ffa) + 3 * (eAa_uu + eAa_uc + eAa_cu + eAa_cc) +
+      3 * (eBa_uu + eBa_uc + eBa_cu + eBa_cc) + remA_all + remB_all = 3 * m)
+    (hrcA_all : uA_in + (cA_notA2 + eA_uc + eA_cc) + uA_out + cA_out = TT_all + (uA_sk_ffa + cA_0_ffa) +
+      2 * (eAa_uu + eAa_uc + eAa_cu + eAa_cc) + (eBa_uu + eBa_uc + eBa_cu + eBa_cc) + remA_all)
+    (hrcB_all : uB_in + ((cB_1 + cB_fb_c + cB_fb_u + cB_0_ff + eB_cu + eB_cc) + eB_uc + eB_cc) + uB_out +
+       cB_out =
+      TT_all + (uA_sk_ffa + cA_0_ffa) + (eAa_uu + eAa_uc + eAa_cu + eAa_cc) +
+      2 * (eBa_uu + eBa_uc + eBa_cu + eBa_cc) + remB_all)
+    (hrab_all : remB_all ≤ remA_all) (hra_all : remA_all ≤ 1)
+    (hmTT : bothTT ≤ TT_all) (hmFF : uA_sk_ff + cA_0_ff ≤ uA_sk_ffa + cA_0_ffa)
+    (hmEA : eA_uu + eA_uc + eA_cu + eA_cc ≤ eAa_uu + eAa_uc + eAa_cu + eAa_cc)
+    (hmEB : eB_uu + eB_uc + eB_cu + eB_cc ≤ eBa_uu + eBa_uc + eBa_cu + eBa_cc)
+    (hd_leM_bd : d_out_leM ≤ d_out)
+    (hA_sk : bothTT + (eB_uu + eB_uc + eB_cu + eB_cc) = mA_1 + uA_fb_u + uA_fb_c + cA_1 + cA_fb_c + cA_fb_u)
+    (hB_sk : bothTT + (eA_uu + eA_uc + eA_cu + eA_cc) = mB_1 + uB_fb_u + uB_fb_c + cB_1 + cB_fb_c + cB_fb_u)
+    (hB_ff : uA_sk_ff + cA_0_ff = uB_sk_ff + cB_0_ff)
+    (huAfbu_1 : uA_fb_u ≤ 1) (huBfbu_1 : uB_fb_u ≤ 1)
+    (hA_fbu_bd : uA_fb_u + cA_fb_u ≤ eA_cu) (hA_fbc_bd : uA_fb_c + cA_fb_c ≤ eA_uc + eA_cc)
+    (hB_fbu_bd : uB_fb_u + cB_fb_u ≤ eB_cu) (hB_fbc_bd : uB_fb_c + cB_fb_c ≤ eB_uc + eB_cc)
+    (huA_in_lb : mA_1 + uA_fb_u + uA_fb_c + uA_sk_ff + 2 * eA_uu + eA_uc + eA_cu ≤ uA_in)
+    (huB_in_lb : mB_1 + uB_fb_u + uB_fb_c + uB_sk_ff + 2 * eB_uu + eB_uc + eB_cu ≤ uB_in)
+    (hAm1 : mA_1 + uA_fb_u + cA_fb_u ≤ cA1) (hBm1 : mB_1 + uB_fb_u + cB_fb_u ≤ cB1)
+    (hA_tail_fbu : uA_fb_ua + cA_fb_ua + eA_cu ≤ uA_fb_u + cA_fb_u + eAa_cu + 1)
+    (hA_tail_fbc : uA_fb_ca + cA_fb_ca + eA_uc + eA_cc ≤ uA_fb_c + cA_fb_c + eAa_uc + eAa_cc + 1)
+    (hB_tail_fbu : uB_fb_ua + cB_fb_ua + eB_cu ≤ uB_fb_u + cB_fb_u + eBa_cu + 1)
+    (hB_tail_fbc : uB_fb_ca + cB_fb_ca + eB_uc + eB_cc ≤ uB_fb_c + cB_fb_c + eBa_uc + eBa_cc + 1)
+    (hAa_sk : TT_all + (eBa_uu + eBa_uc + eBa_cu + eBa_cc) = mA_all + uA_fb_ua + uA_fb_ca + cA_1_all +
+      cA_fb_ca + cA_fb_ua)
+    (hBa_sk : TT_all + (eAa_uu + eAa_uc + eAa_cu + eAa_cc) = mB_all + uB_fb_ua + uB_fb_ca + cB_1_all +
+      cB_fb_ca + cB_fb_ua)
+    (hBa_ff : uA_sk_ffa + cA_0_ffa = uB_sk_ffa + cB_0_ffa)
+    (huAfbu_a : uA_fb_ua ≤ 1) (huBfbu_a : uB_fb_ua ≤ 1)
+    (hAa_fbu_bd : uA_fb_ua + cA_fb_ua ≤ eAa_cu) (hAa_fbc_bd : uA_fb_ca + cA_fb_ca ≤ eAa_uc + eAa_cc)
+    (hBa_fbu_bd : uB_fb_ua + cB_fb_ua ≤ eBa_cu) (hBa_fbc_bd : uB_fb_ca + cB_fb_ca ≤ eBa_uc + eBa_cc)
+    (hAa_c : cA_1_all + cA_fb_ca + cA_fb_ua + cA_0_ffa + eAa_cu + 2 * eAa_cc + eAa_uc ≤
+      (cA_notA2 + eA_uc + eA_cc) + cA_out)
+    (hBa_c : cB_1_all + cB_fb_ca + cB_fb_ua + cB_0_ffa + eBa_cu + 2 * eBa_cc + eBa_uc ≤
+      ((cB_1 + cB_fb_c + cB_fb_u + cB_0_ff + eB_cu + eB_cc) + eB_uc + eB_cc) + cB_out)
+    (hAa_u : mA_all + uA_fb_ua + uA_fb_ca + uA_sk_ffa + 2 * eAa_uu + eAa_uc + eAa_cu ≤ uA_in + uA_out)
+    (hBa_u : mB_all + uB_fb_ua + uB_fb_ca + uB_sk_ffa + 2 * eBa_uu + eBa_uc + eBa_cu ≤ uB_in + uB_out)
+    (hAa_m1 : mA_all + uA_fb_ua + cA_fb_ua ≤ cA1) (hBa_m1 : mB_all + uB_fb_ua + cB_fb_ua ≤ cB1)
+    (m_eA_uu : eA_uu ≤ eAa_uu) (m_eA_uc : eA_uc ≤ eAa_uc) (m_eA_cu : eA_cu ≤ eAa_cu) (m_eA_cc : eA_cc ≤ eAa_cc)
+    (m_eB_uu : eB_uu ≤ eBa_uu) (m_eB_uc : eB_uc ≤ eBa_uc) (m_eB_cu : eB_cu ≤ eBa_cu) (m_eB_cc : eB_cc ≤ eBa_cc)
+    (m_mA_1 : mA_1 ≤ mA_all) (m_uA_fb_u : uA_fb_u ≤ uA_fb_ua) (m_uA_fb_c : uA_fb_c ≤ uA_fb_ca)
+    (m_cA_1 : cA_1 ≤ cA_1_all) (m_cA_fb_c : cA_fb_c ≤ cA_fb_ca) (m_cA_fb_u : cA_fb_u ≤ cA_fb_ua)
+    (m_cA_0_ff : cA_0_ff ≤ cA_0_ffa) (m_uA_sk_ff : uA_sk_ff ≤ uA_sk_ffa)
+    (m_mB_1 : mB_1 ≤ mB_all) (m_uB_fb_u : uB_fb_u ≤ uB_fb_ua) (m_uB_fb_c : uB_fb_c ≤ uB_fb_ca)
+    (m_cB_1 : cB_1 ≤ cB_1_all) (m_cB_fb_c : cB_fb_c ≤ cB_fb_ca) (m_cB_fb_u : cB_fb_u ≤ cB_fb_ua)
+    (m_cB_0_ff : cB_0_ff ≤ cB_0_ffa) (m_uB_sk_ff : uB_sk_ff ≤ uB_sk_ffa)
+    (hPhi2m_ev_impl : L % 2 = 0 → 2 * uB1 + 2 ≤ 2 * cA1 + L ∧ 2 * uA1 + 2 ≤ 2 * cB1 + L)
+    (hPhi2m_od_impl : L % 2 = 1 → 2 * uB1 + 1 ≤ 2 * cA1 + L)
+    (hPhiD2m_od_impl : L % 2 = 1 → 2 * uA1 + 1 ≤ 2 * cB1 + L)
+    (hL1_eA_impl : L = 1 → eA_uu + eA_cu ≤ (cB_1 + cB_fb_c + cB_fb_u + cB_0_ff + eB_cu + eB_cc) + eB_uc + eB_cc)
+    (hskA_ev_impl : L % 2 = 0 → 2 * uA1 + 2 * mA_1 + 2 * uA_fb_u + 2 * uA_fb_c + 2 * eA_uu + 2 ≤ 2 * cB1 +
+       2 * ((cB_1 + cB_fb_c + cB_fb_u + cB_0_ff + eB_cu + eB_cc) + eB_uc + eB_cc) + L)
+    (hskA_od_impl : L % 2 = 1 → 2 * uA1 + 2 * mA_1 + 2 * uA_fb_u + 2 * uA_fb_c + 2 * eA_uu + 1 ≤ 2 * cB1 +
+       2 * ((cB_1 + cB_fb_c + cB_fb_u + cB_0_ff + eB_cu + eB_cc) + eB_uc + eB_cc) + L)
+    (hskB_ev_impl : L % 2 = 0 → 2 * uB1 + 2 * mB_1 + 2 * uB_fb_u + 2 * uB_fb_c + 2 * eB_uu + 2 ≤ 2 * cA1 +
+       2 * (cA_notA2 + eA_uc + eA_cc) + L)
+    (hskB_od_impl : L % 2 = 1 → 2 * uB1 + 2 * mB_1 + 2 * uB_fb_u + 2 * uB_fb_c + 2 * eB_uu + 1 ≤ 2 * cA1 +
+       2 * (cA_notA2 + eA_uc + eA_cc) + L)
+    (hPhi_ev_impl : L % 2 = 0 → 2 * uB1 + 2 * uB_in + 2 ≤ 2 * eB_uu + 2 * eB_uc + 2 * cA1 + 2 * cA_notA2 + L)
+    (hPhi_od_impl : L % 2 = 1 → 2 * uB1 + 2 * uB_in + 1 ≤ 2 * eB_uu + 2 * eB_uc + 2 * cA1 + 2 * cA_notA2 + L)
+    (hremB0 : remB = 0) (hpS_u : uA_out ≤ d_out) (hpS_d : d_out ≤ cA_out)
+    (hSd2 : cA_1_all + uA_fb_ca + cA_fb_ca + d_out ≤ cA_1 + uA_fb_c + cA_fb_c + cA_out + d_out_leM + strad_fb)
+    (hcAna2 : cA_notA2 = (cA_1 + cA_fb_c + cA_fb_u + cA_0_ff + eA_cu + eA_cc))
+    (hremA1 : remA = 1) (hstr1 : strad_fb ≤ 1) (hstre : strad_fb ≤ eA_uc + eA_cc)
+    (hPhiD_o : (2 ≤ L ∧ 2 * uA1 + 2 * uA_in ≤ 2 * eA_uu + 2 * eA_cu + 2 * cB1 + 2 * ((cB_1 + cB_fb_c + cB_fb_u +
+       cB_0_ff + eB_cu + eB_cc) + eB_uc + eB_cc) + L) ∨ (L = 1 ∧ uA1 + uA_in ≤ eA_uu + eA_cu + cB1 + ((cB_1 +
+       cB_fb_c + cB_fb_u + cB_0_ff + eB_cu + eB_cc) + eB_uc + eB_cc)))
+    (hAu_in_impl : 1 ≤ uA_sk_ff + eA_uu + eA_uc + uA_fb_u + uA_fb_c → cA1 ≤ mA_1 + eA_cu)
+    (hBu_in_impl : 1 ≤ uB_sk_ff + eB_uu + eB_uc + uB_fb_u + uB_fb_c → cB1 ≤ mB_1 + eB_cu)
+    (hAu_a_impl : 1 ≤ uA_sk_ffa + eAa_uu + eAa_uc + uA_fb_ua + uA_fb_ca → cA1 ≤ mA_all + eAa_cu)
+    (hBu_a_impl : 1 ≤ uB_sk_ffa + eBa_uu + eBa_uc + uB_fb_ua + uB_fb_ca → cB1 ≤ mB_all + eBa_cu)
+    (heA_fb_gt_impl : m + 1 ≤ uA1 + uA_in → eA_uu + eA_cu + m ≤ uA1 + uA_in + bothTT + (eB_uu + eB_uc + eB_cu +
+       eB_cc) + 1)
+    (hmA_eq_impl : m + 1 ≤ uA1 + uA_in → mA_all = mA_1)
+    (hfbAc_eq_impl : m + 1 ≤ uA1 + uA_in → cA_fb_ua = cA_fb_u)
+    (hfbAu_impl : m + 1 ≤ uA1 + uA_in → uA_fb_ua ≤ uA_fb_u + 1)
+    (heA_fb_le_impl : uA1 + uA_in ≤ m → eA_uu + eA_cu ≤ bothTT + (eB_uu + eB_uc + eB_cu + eB_cc) + 1)
+    (heB_fb_gt_impl : m + 1 ≤ uB1 + uB_in → eB_uu + eB_cu + m ≤ uB1 + uB_in + bothTT + (eA_uu + eA_uc + eA_cu +
+       eA_cc) + 1)
+    (hmB_eq_impl : m + 1 ≤ uB1 + uB_in → mB_all = mB_1)
+    (hfbBc_eq_impl : m + 1 ≤ uB1 + uB_in → cB_fb_ua = cB_fb_u)
+    (hfbBu_impl : m + 1 ≤ uB1 + uB_in → uB_fb_ua ≤ uB_fb_u + 1)
+    (heB_fb_le_impl : uB1 + uB_in ≤ m → eB_uu + eB_cu ≤ bothTT + (eA_uu + eA_uc + eA_cu + eA_cc) + 1)
+    (hd_gt_impl : m + 1 ≤ uA1 + uA_in → d_out_leM = 0)
+    (hd_le_impl : uA1 + uA_in ≤ m → uA1 + uA_in + d_out_leM ≤ m ∧ (d_out_leM = d_out ∨ uA1 + uA_in +
+       d_out_leM = m))
+    (hL1 : L = 1) (hLod : L % 2 = 1)
+    (hPhiD1 : uA1 + uA_in ≤ eA_uu + eA_cu + cB1 + ((cB_1 + cB_fb_c + cB_fb_u + cB_0_ff + eB_cu + eB_cc) + eB_uc +
+       eB_cc))
+    (hAi1 : 1 ≤ uA_sk_ff + eA_uu + eA_uc + uA_fb_u + uA_fb_c)
+    : False := by
+  let env := envC2 L m uA1 cA1 uB1 cB1 uA_in uB_in uA_out cA_out uB_out cB_out d_out d_out_leM strad_fb bothTT
+    remA remB eA_uu eA_uc eA_cu eA_cc eB_uu eB_uc eB_cu eB_cc cA_notA2 cA_0_ff mA_1 uA_fb_u uA_fb_c cA_1 cA_fb_c
+    cA_fb_u uA_sk_ff cB_0_ff mB_1 uB_fb_u uB_fb_c cB_1 cB_fb_c cB_fb_u uB_sk_ff n_out TT_all remA_all remB_all
+    eAa_uu eAa_uc eAa_cu eAa_cc eBa_uu eBa_uc eBa_cu eBa_cc cA_0_ffa mA_all uA_fb_ua uA_fb_ca cA_1_all cA_fb_ca
+    cA_fb_ua uA_sk_ffa cB_0_ffa mB_all uB_fb_ua uB_fb_ca cB_1_all cB_fb_ca cB_fb_ua uB_sk_ffa
+  have mkH := mkHenC2 L m uA1 cA1 uB1 cB1 uA_in uB_in uA_out cA_out uB_out cB_out d_out d_out_leM strad_fb bothTT
+    remA remB eA_uu eA_uc eA_cu eA_cc eB_uu eB_uc eB_cu eB_cc cA_notA2 cA_0_ff mA_1 uA_fb_u uA_fb_c cA_1 cA_fb_c
+    cA_fb_u uA_sk_ff cB_0_ff mB_1 uB_fb_u uB_fb_c cB_1 cB_fb_c cB_fb_u uB_sk_ff n_out TT_all remA_all remB_all
+    eAa_uu eAa_uc eAa_cu eAa_cc eBa_uu eBa_uc eBa_cu eBa_cc cA_0_ffa mA_all uA_fb_ua uA_fb_ca cA_1_all cA_fb_ca
+    cA_fb_ua uA_sk_ffa cB_0_ffa mB_all uB_fb_ua uB_fb_ca cB_1_all cB_fb_ca cB_fb_ua uB_sk_ffa hmA hmB hbA hbB
+    hk_globA hk_globB hrcA_in hrcB_in hw_tot hw_gt2m hep_all hrcA_all hrcB_all hrab_all hra_all hmTT hmFF hmEA
+    hmEB hd_leM_bd hA_sk hB_sk hB_ff huAfbu_1 huBfbu_1 hA_fbu_bd hA_fbc_bd hB_fbu_bd hB_fbc_bd huA_in_lb huB_in_lb
+    hAm1 hBm1 hA_tail_fbu hA_tail_fbc hB_tail_fbu hB_tail_fbc hAa_sk hBa_sk hBa_ff huAfbu_a huBfbu_a hAa_fbu_bd
+    hAa_fbc_bd hBa_fbu_bd hBa_fbc_bd hAa_c hBa_c hAa_u hBa_u hAa_m1 hBa_m1 m_eA_uu m_eA_uc m_eA_cu m_eA_cc m_eB_uu
+    m_eB_uc m_eB_cu m_eB_cc m_mA_1 m_uA_fb_u m_uA_fb_c m_cA_1 m_cA_fb_c m_cA_fb_u m_cA_0_ff m_uA_sk_ff m_mB_1
+    m_uB_fb_u m_uB_fb_c m_cB_1 m_cB_fb_c m_cB_fb_u m_cB_0_ff m_uB_sk_ff
+  have hBu_in_d : (1 ≤ uB_sk_ff + eB_uu + eB_uc + uB_fb_u + uB_fb_c) ∨
+      (uB_sk_ff + eB_uu + eB_uc + uB_fb_u + uB_fb_c = 0) :=
+    (Nat.eq_zero_or_pos _).elim Or.inr Or.inl
+  have hAu_a_d : (1 ≤ uA_sk_ffa + eAa_uu + eAa_uc + uA_fb_ua + uA_fb_ca) ∨
+      (uA_sk_ffa + eAa_uu + eAa_uc + uA_fb_ua + uA_fb_ca = 0) :=
+    (Nat.eq_zero_or_pos _).elim Or.inr Or.inl
+  have hBu_a_d : (1 ≤ uB_sk_ffa + eBa_uu + eBa_uc + uB_fb_ua + uB_fb_ca) ∨
+      (uB_sk_ffa + eBa_uu + eBa_uc + uB_fb_ua + uB_fb_ca = 0) :=
+    (Nat.eq_zero_or_pos _).elim Or.inr Or.inl
+  have hAgt_d : (m + 1 ≤ uA1 + uA_in) ∨ (uA1 + uA_in ≤ m) := Nat.lt_or_ge m (uA1 + uA_in)
+  have hBgt_d : (m + 1 ≤ uB1 + uB_in) ∨ (uB1 + uB_in ≤ m) := Nat.lt_or_ge m (uB1 + uB_in)
+  rcases hBu_in_d with hBi1 | hBi0
+  · have hAa1 := c2_mono_sk uA_sk_ff eA_uu eA_uc uA_fb_u uA_fb_c
+      uA_sk_ffa eAa_uu eAa_uc uA_fb_ua uA_fb_ca
+      m_uA_sk_ff m_eA_uu m_eA_uc m_uA_fb_u m_uA_fb_c hAi1
+    have hBa1 := c2_mono_sk uB_sk_ff eB_uu eB_uc uB_fb_u uB_fb_c
+      uB_sk_ffa eBa_uu eBa_uc uB_fb_ua uB_fb_ca
+      m_uB_sk_ff m_eB_uu m_eB_uc m_uB_fb_u m_uB_fb_c hBi1
+    rcases hAgt_d with hAgt | hAle
+    · rcases hBgt_d with hBgt | hBle
+      · have hd0 := hd_gt_impl hAgt
+        exact checkCert_sound env tblC2
+          (enC2 ⟨true, 0, true, true, true, true, true, true, true, 0⟩) (mkH
+ ⟨true, 0, true, true, true, true, true, true, true, 0⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+            (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+            (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+            bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+            (fun _ => hd0) (fun _ h => bC h) (fun h _ => bC h) nC (fun _ h => nC h) (fun h _ => bC h)
+            (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC
+            (fun _ => hPhi_od_impl hLod) bC bC bC bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1)
+            (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC (fun _ => ⟨hBi1, hBu_in_impl hBi1⟩) bC
+            (fun _ => ⟨hAgt, heA_fb_gt_impl hAgt, hmA_eq_impl hAgt, hfbAc_eq_impl hAgt⟩) bC
+            (fun _ h => bC h) (fun _ _ => hfbAu_impl hAgt)
+            (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+            (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+            (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_107 c2Chk_162
+      · have hd0 := hd_gt_impl hAgt
+        exact checkCert_sound env tblC2
+          (enC2 ⟨true, 0, true, true, true, true, true, true, false, 0⟩) (mkH
+ ⟨true, 0, true, true, true, true, true, true, false, 0⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+            (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+            (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+            bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+            (fun _ => hd0) (fun _ h => bC h) (fun h _ => bC h) nC (fun _ h => nC h) (fun h _ => bC h)
+            (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC
+            (fun _ => hPhi_od_impl hLod) bC bC bC bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1)
+            (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC (fun _ => ⟨hBi1, hBu_in_impl hBi1⟩) bC
+            (fun _ => ⟨hAgt, heA_fb_gt_impl hAgt, hmA_eq_impl hAgt, hfbAc_eq_impl hAgt⟩) bC
+            (fun _ h => bC h) (fun _ _ => hfbAu_impl hAgt) bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩)
+            (fun h _ => bC h) (fun h _ => bC h) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+            (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_106 c2Chk_163
+    · rcases hBgt_d with hBgt | hBle
+      · rcases hd_le_impl hAle with ⟨hd_m, hd_eq | hd_m2⟩
+        · exact checkCert_sound env tblC2
+            (enC2 ⟨true, 0, true, true, true, true, true, false, true, 1⟩) (mkH
+ ⟨true, 0, true, true, true, true, true, false, true, 1⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+              (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+              (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+              bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC nC
+              (fun _ _ => hd_m) (fun h _ => bC h) (fun _ => hd_eq) (fun _ h => nC h) (fun h _ => bC h)
+              (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC
+              (fun _ => hPhi_od_impl hLod) bC bC bC bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1)
+              (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC (fun _ => ⟨hBi1, hBu_in_impl hBi1⟩) bC
+              bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩) (fun h _ => bC h) (fun h _ => bC h)
+              (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+              (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+              (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_104 c2Chk_164
+        · exact checkCert_sound env tblC2
+            (enC2 ⟨true, 0, true, true, true, true, true, false, true, 2⟩) (mkH
+ ⟨true, 0, true, true, true, true, true, false, true, 2⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+              (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+              (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+              bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC nC
+              (fun _ _ => hd_m) (fun h _ => bC h) nC (fun _ _ => hd_m2) (fun h _ => bC h) (fun _ => hSd2) bC
+              (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC (fun _ => hPhi_od_impl hLod) bC bC bC bC
+              (fun _ _ h => bC h) (fun _ _ _ => hPhiD1) (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC
+              (fun _ => ⟨hBi1, hBu_in_impl hBi1⟩) bC bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩)
+              (fun h _ => bC h) (fun h _ => bC h)
+              (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+              (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+              (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_105 c2Chk_165
+      · rcases hd_le_impl hAle with ⟨hd_m, hd_eq | hd_m2⟩
+        · exact checkCert_sound env tblC2
+            (enC2 ⟨true, 0, true, true, true, true, true, false, false, 1⟩) (mkH
+ ⟨true, 0, true, true, true, true, true, false, false, 1⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+              (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+              (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+              bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC nC
+              (fun _ _ => hd_m) (fun h _ => bC h) (fun _ => hd_eq) (fun _ h => nC h) (fun h _ => bC h)
+              (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC
+              (fun _ => hPhi_od_impl hLod) bC bC bC bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1)
+              (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC (fun _ => ⟨hBi1, hBu_in_impl hBi1⟩) bC
+              bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩) (fun h _ => bC h) (fun h _ => bC h)
+              bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩) (fun h _ => bC h) (fun h _ => bC h)
+              (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_102 c2Chk_166
+        · exact checkCert_sound env tblC2
+            (enC2 ⟨true, 0, true, true, true, true, true, false, false, 2⟩) (mkH
+ ⟨true, 0, true, true, true, true, true, false, false, 2⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+              (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+              (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+              bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC nC
+              (fun _ _ => hd_m) (fun h _ => bC h) nC (fun _ _ => hd_m2) (fun h _ => bC h) (fun _ => hSd2) bC
+              (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC (fun _ => hPhi_od_impl hLod) bC bC bC bC
+              (fun _ _ h => bC h) (fun _ _ _ => hPhiD1) (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC
+              (fun _ => ⟨hBi1, hBu_in_impl hBi1⟩) bC bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩)
+              (fun h _ => bC h) (fun h _ => bC h) bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩)
+              (fun h _ => bC h) (fun h _ => bC h) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+              (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_103 c2Chk_167
+  · have hAa1 := c2_mono_sk uA_sk_ff eA_uu eA_uc uA_fb_u uA_fb_c
+      uA_sk_ffa eAa_uu eAa_uc uA_fb_ua uA_fb_ca
+      m_uA_sk_ff m_eA_uu m_eA_uc m_uA_fb_u m_uA_fb_c hAi1
+    rcases hBu_a_d with hBa1 | hBa0
+    · rcases hAgt_d with hAgt | hAle
+      · rcases hBgt_d with hBgt | hBle
+        · have hd0 := hd_gt_impl hAgt
+          exact checkCert_sound env tblC2
+            (enC2 ⟨true, 0, true, true, false, true, true, true, true, 0⟩) (mkH
+ ⟨true, 0, true, true, false, true, true, true, true, 0⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+              (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+              (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+              bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+              (fun _ => hd0) (fun _ h => bC h) (fun h _ => bC h) nC (fun _ h => nC h) (fun h _ => bC h)
+              (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC
+              (fun _ => hPhi_od_impl hLod) bC bC bC bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1)
+              (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC bC (fun _ => hBi0)
+              (fun _ => ⟨hAgt, heA_fb_gt_impl hAgt, hmA_eq_impl hAgt, hfbAc_eq_impl hAgt⟩) bC
+              (fun _ h => bC h) (fun _ _ => hfbAu_impl hAgt)
+              (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+              (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+              (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_101 c2Chk_168
+        · have hd0 := hd_gt_impl hAgt
+          exact checkCert_sound env tblC2
+            (enC2 ⟨true, 0, true, true, false, true, true, true, false, 0⟩) (mkH
+ ⟨true, 0, true, true, false, true, true, true, false, 0⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+              (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+              (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+              bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+              (fun _ => hd0) (fun _ h => bC h) (fun h _ => bC h) nC (fun _ h => nC h) (fun h _ => bC h)
+              (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC
+              (fun _ => hPhi_od_impl hLod) bC bC bC bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1)
+              (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC bC (fun _ => hBi0)
+              (fun _ => ⟨hAgt, heA_fb_gt_impl hAgt, hmA_eq_impl hAgt, hfbAc_eq_impl hAgt⟩) bC
+              (fun _ h => bC h) (fun _ _ => hfbAu_impl hAgt) bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩)
+              (fun h _ => bC h) (fun h _ => bC h) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+              (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_100 c2Chk_169
+      · rcases hBgt_d with hBgt | hBle
+        · rcases hd_le_impl hAle with ⟨hd_m, hd_eq | hd_m2⟩
+          · exact checkCert_sound env tblC2
+              (enC2 ⟨true, 0, true, true, false, true, true, false, true, 1⟩) (mkH
+ ⟨true, 0, true, true, false, true, true, false, true, 1⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+                (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+                (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                nC (fun _ _ => hd_m) (fun h _ => bC h) (fun _ => hd_eq) (fun _ h => nC h) (fun h _ => bC h)
+                (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC
+                (fun _ => hPhi_od_impl hLod) bC bC bC bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1)
+                (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC bC (fun _ => hBi0)
+                bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+                (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+                (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_98 c2Chk_170
+          · exact checkCert_sound env tblC2
+              (enC2 ⟨true, 0, true, true, false, true, true, false, true, 2⟩) (mkH
+ ⟨true, 0, true, true, false, true, true, false, true, 2⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+                (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+                (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                nC (fun _ _ => hd_m) (fun h _ => bC h) nC (fun _ _ => hd_m2) (fun h _ => bC h) (fun _ => hSd2) bC
+                (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC (fun _ => hPhi_od_impl hLod) bC bC bC
+                bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1) (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC
+                bC (fun _ => hBi0) bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+                (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+                (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_99 c2Chk_171
+        · rcases hd_le_impl hAle with ⟨hd_m, hd_eq | hd_m2⟩
+          · exact checkCert_sound env tblC2
+              (enC2 ⟨true, 0, true, true, false, true, true, false, false, 1⟩) (mkH
+ ⟨true, 0, true, true, false, true, true, false, false, 1⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+                (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+                (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                nC (fun _ _ => hd_m) (fun h _ => bC h) (fun _ => hd_eq) (fun _ h => nC h) (fun h _ => bC h)
+                (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC
+                (fun _ => hPhi_od_impl hLod) bC bC bC bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1)
+                (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC bC (fun _ => hBi0)
+                bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_96 c2Chk_172
+          · exact checkCert_sound env tblC2
+              (enC2 ⟨true, 0, true, true, false, true, true, false, false, 2⟩) (mkH
+ ⟨true, 0, true, true, false, true, true, false, false, 2⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+                (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+                (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                nC (fun _ _ => hd_m) (fun h _ => bC h) nC (fun _ _ => hd_m2) (fun h _ => bC h) (fun _ => hSd2) bC
+                (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC (fun _ => hPhi_od_impl hLod) bC bC bC
+                bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1) (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC
+                bC (fun _ => hBi0) bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_97 c2Chk_173
+    · rcases hAgt_d with hAgt | hAle
+      · rcases hBgt_d with hBgt | hBle
+        · have hd0 := hd_gt_impl hAgt
+          exact checkCert_sound env tblC2
+            (enC2 ⟨true, 0, true, true, false, true, false, true, true, 0⟩) (mkH
+ ⟨true, 0, true, true, false, true, false, true, true, 0⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+              (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+              (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+              bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+              (fun _ => hd0) (fun _ h => bC h) (fun h _ => bC h) nC (fun _ h => nC h) (fun h _ => bC h)
+              (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC
+              (fun _ => hPhi_od_impl hLod) bC bC bC bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1)
+              (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC bC (fun _ => hBi0)
+              (fun _ => ⟨hAgt, heA_fb_gt_impl hAgt, hmA_eq_impl hAgt, hfbAc_eq_impl hAgt⟩) bC
+              (fun _ h => bC h) (fun _ _ => hfbAu_impl hAgt)
+              (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+              (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+              bC (fun _ => hBa0)) c2Cert_95 c2Chk_174
+        · have hd0 := hd_gt_impl hAgt
+          exact checkCert_sound env tblC2
+            (enC2 ⟨true, 0, true, true, false, true, false, true, false, 0⟩) (mkH
+ ⟨true, 0, true, true, false, true, false, true, false, 0⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+              (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+              (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+              bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+              (fun _ => hd0) (fun _ h => bC h) (fun h _ => bC h) nC (fun _ h => nC h) (fun h _ => bC h)
+              (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC
+              (fun _ => hPhi_od_impl hLod) bC bC bC bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1)
+              (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC bC (fun _ => hBi0)
+              (fun _ => ⟨hAgt, heA_fb_gt_impl hAgt, hmA_eq_impl hAgt, hfbAc_eq_impl hAgt⟩) bC
+              (fun _ h => bC h) (fun _ _ => hfbAu_impl hAgt) bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩)
+              (fun h _ => bC h) (fun h _ => bC h) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC bC (fun _ => hBa0)
+              ) c2Cert_94 c2Chk_175
+      · rcases hBgt_d with hBgt | hBle
+        · rcases hd_le_impl hAle with ⟨hd_m, hd_eq | hd_m2⟩
+          · exact checkCert_sound env tblC2
+              (enC2 ⟨true, 0, true, true, false, true, false, false, true, 1⟩) (mkH
+ ⟨true, 0, true, true, false, true, false, false, true, 1⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+                (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+                (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                nC (fun _ _ => hd_m) (fun h _ => bC h) (fun _ => hd_eq) (fun _ h => nC h) (fun h _ => bC h)
+                (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC
+                (fun _ => hPhi_od_impl hLod) bC bC bC bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1)
+                (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC bC (fun _ => hBi0)
+                bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+                (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+                bC (fun _ => hBa0)) c2Cert_92 c2Chk_176
+          · exact checkCert_sound env tblC2
+              (enC2 ⟨true, 0, true, true, false, true, false, false, true, 2⟩) (mkH
+ ⟨true, 0, true, true, false, true, false, false, true, 2⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+                (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+                (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                nC (fun _ _ => hd_m) (fun h _ => bC h) nC (fun _ _ => hd_m2) (fun h _ => bC h) (fun _ => hSd2) bC
+                (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC (fun _ => hPhi_od_impl hLod) bC bC bC
+                bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1) (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC
+                bC (fun _ => hBi0) bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+                (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+                bC (fun _ => hBa0)) c2Cert_93 c2Chk_177
+        · rcases hd_le_impl hAle with ⟨hd_m, hd_eq | hd_m2⟩
+          · exact checkCert_sound env tblC2
+              (enC2 ⟨true, 0, true, true, false, true, false, false, false, 1⟩) (mkH
+ ⟨true, 0, true, true, false, true, false, false, false, 1⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+                (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+                (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                nC (fun _ _ => hd_m) (fun h _ => bC h) (fun _ => hd_eq) (fun _ h => nC h) (fun h _ => bC h)
+                (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC
+                (fun _ => hPhi_od_impl hLod) bC bC bC bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1)
+                (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC bC (fun _ => hBi0)
+                bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC bC (fun _ => hBa0)) c2Cert_90 c2Chk_178
+          · exact checkCert_sound env tblC2
+              (enC2 ⟨true, 0, true, true, false, true, false, false, false, 2⟩) (mkH
+ ⟨true, 0, true, true, false, true, false, false, false, 2⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+                (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+                (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                nC (fun _ _ => hd_m) (fun h _ => bC h) nC (fun _ _ => hd_m2) (fun h _ => bC h) (fun _ => hSd2) bC
+                (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC (fun _ => hPhi_od_impl hLod) bC bC bC
+                bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1) (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC
+                bC (fun _ => hBi0) bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC bC (fun _ => hBa0)) c2Cert_91 c2Chk_179
+
+/-- Case-2b leaf helper (`lMode = 0`, `uAskIn = False`). -/
+theorem arith_c2_a1_leaf_0_F
+    (L m uA1 cA1 uB1 cB1 uA_in uB_in uA_out cA_out uB_out cB_out d_out d_out_leM strad_fb bothTT remA remB eA_uu
+      eA_uc eA_cu eA_cc eB_uu eB_uc eB_cu eB_cc cA_notA2 cA_0_ff mA_1 uA_fb_u uA_fb_c cA_1 cA_fb_c cA_fb_u
+      uA_sk_ff cB_0_ff mB_1 uB_fb_u uB_fb_c cB_1 cB_fb_c cB_fb_u uB_sk_ff n_out TT_all remA_all remB_all eAa_uu
+      eAa_uc eAa_cu eAa_cc eBa_uu eBa_uc eBa_cu eBa_cc cA_0_ffa mA_all uA_fb_ua uA_fb_ca cA_1_all cA_fb_ca
+      cA_fb_ua uA_sk_ffa cB_0_ffa mB_all uB_fb_ua uB_fb_ca cB_1_all cB_fb_ca cB_fb_ua uB_sk_ffa : Nat)
+    (hL : 1 ≤ L)
+    (hmA : uA1 + cA1 = m) (hmB : uB1 + cB1 = m)
+    (hbA : cA1 + (cA_notA2 + eA_uc + eA_cc) + cA_out + L ≤ m)
+    (hbB : cB1 + ((cB_1 + cB_fb_c + cB_fb_u + cB_0_ff + eB_cu + eB_cc) + eB_uc + eB_cc) + cB_out + L ≤ m)
+    (hk_globA : uA1 + eA_uu + eA_uc + eA_cu + eB_uu + eB_uc + eB_cu + 1 ≤
+      cB1 + ((cB_1 + cB_fb_c + cB_fb_u + cB_0_ff + eB_cu + eB_cc) + eB_uc + eB_cc) + (cA_notA2 + eA_uc + eA_cc) +
+       L)
+    (hk_globB : uB1 + eA_uu + eA_uc + eA_cu + eB_uu + eB_uc + eB_cu + 1 ≤
+      cA1 + (cA_notA2 + eA_uc + eA_cc) + ((cB_1 + cB_fb_c + cB_fb_u + cB_0_ff + eB_cu + eB_cc) + eB_uc + eB_cc) +
+       L)
+    (hrcA_in : uA_in + (cA_notA2 + eA_uc + eA_cc) = bothTT + (uA_sk_ff + cA_0_ff) +
+      2 * (eA_uu + eA_uc + eA_cu + eA_cc) + (eB_uu + eB_uc + eB_cu + eB_cc) + remA)
+    (hrcB_in : uB_in + ((cB_1 + cB_fb_c + cB_fb_u + cB_0_ff + eB_cu + eB_cc) + eB_uc + eB_cc) = bothTT +
+      (uA_sk_ff + cA_0_ff) + (eA_uu + eA_uc + eA_cu + eA_cc) + 2 * (eB_uu + eB_uc + eB_cu + eB_cc) + remB)
+    (hw_tot : n_out + 2 * bothTT + 2 * (uA_sk_ff + cA_0_ff) + 3 * (eA_uu + eA_uc + eA_cu + eA_cc) +
+      3 * (eB_uu + eB_uc + eB_cu + eB_cc) + remA + remB = 3 * m)
+    (hw_gt2m : 1 ≤ 2 * bothTT + 2 * (uA_sk_ff + cA_0_ff) + 3 * (eA_uu + eA_uc + eA_cu + eA_cc) +
+      3 * (eB_uu + eB_uc + eB_cu + eB_cc) + remA + remB)
+    (hep_all : 2 * TT_all + 2 * (uA_sk_ffa + cA_0_ffa) + 3 * (eAa_uu + eAa_uc + eAa_cu + eAa_cc) +
+      3 * (eBa_uu + eBa_uc + eBa_cu + eBa_cc) + remA_all + remB_all = 3 * m)
+    (hrcA_all : uA_in + (cA_notA2 + eA_uc + eA_cc) + uA_out + cA_out = TT_all + (uA_sk_ffa + cA_0_ffa) +
+      2 * (eAa_uu + eAa_uc + eAa_cu + eAa_cc) + (eBa_uu + eBa_uc + eBa_cu + eBa_cc) + remA_all)
+    (hrcB_all : uB_in + ((cB_1 + cB_fb_c + cB_fb_u + cB_0_ff + eB_cu + eB_cc) + eB_uc + eB_cc) + uB_out +
+       cB_out =
+      TT_all + (uA_sk_ffa + cA_0_ffa) + (eAa_uu + eAa_uc + eAa_cu + eAa_cc) +
+      2 * (eBa_uu + eBa_uc + eBa_cu + eBa_cc) + remB_all)
+    (hrab_all : remB_all ≤ remA_all) (hra_all : remA_all ≤ 1)
+    (hmTT : bothTT ≤ TT_all) (hmFF : uA_sk_ff + cA_0_ff ≤ uA_sk_ffa + cA_0_ffa)
+    (hmEA : eA_uu + eA_uc + eA_cu + eA_cc ≤ eAa_uu + eAa_uc + eAa_cu + eAa_cc)
+    (hmEB : eB_uu + eB_uc + eB_cu + eB_cc ≤ eBa_uu + eBa_uc + eBa_cu + eBa_cc)
+    (hd_leM_bd : d_out_leM ≤ d_out)
+    (hA_sk : bothTT + (eB_uu + eB_uc + eB_cu + eB_cc) = mA_1 + uA_fb_u + uA_fb_c + cA_1 + cA_fb_c + cA_fb_u)
+    (hB_sk : bothTT + (eA_uu + eA_uc + eA_cu + eA_cc) = mB_1 + uB_fb_u + uB_fb_c + cB_1 + cB_fb_c + cB_fb_u)
+    (hB_ff : uA_sk_ff + cA_0_ff = uB_sk_ff + cB_0_ff)
+    (huAfbu_1 : uA_fb_u ≤ 1) (huBfbu_1 : uB_fb_u ≤ 1)
+    (hA_fbu_bd : uA_fb_u + cA_fb_u ≤ eA_cu) (hA_fbc_bd : uA_fb_c + cA_fb_c ≤ eA_uc + eA_cc)
+    (hB_fbu_bd : uB_fb_u + cB_fb_u ≤ eB_cu) (hB_fbc_bd : uB_fb_c + cB_fb_c ≤ eB_uc + eB_cc)
+    (huA_in_lb : mA_1 + uA_fb_u + uA_fb_c + uA_sk_ff + 2 * eA_uu + eA_uc + eA_cu ≤ uA_in)
+    (huB_in_lb : mB_1 + uB_fb_u + uB_fb_c + uB_sk_ff + 2 * eB_uu + eB_uc + eB_cu ≤ uB_in)
+    (hAm1 : mA_1 + uA_fb_u + cA_fb_u ≤ cA1) (hBm1 : mB_1 + uB_fb_u + cB_fb_u ≤ cB1)
+    (hA_tail_fbu : uA_fb_ua + cA_fb_ua + eA_cu ≤ uA_fb_u + cA_fb_u + eAa_cu + 1)
+    (hA_tail_fbc : uA_fb_ca + cA_fb_ca + eA_uc + eA_cc ≤ uA_fb_c + cA_fb_c + eAa_uc + eAa_cc + 1)
+    (hB_tail_fbu : uB_fb_ua + cB_fb_ua + eB_cu ≤ uB_fb_u + cB_fb_u + eBa_cu + 1)
+    (hB_tail_fbc : uB_fb_ca + cB_fb_ca + eB_uc + eB_cc ≤ uB_fb_c + cB_fb_c + eBa_uc + eBa_cc + 1)
+    (hAa_sk : TT_all + (eBa_uu + eBa_uc + eBa_cu + eBa_cc) = mA_all + uA_fb_ua + uA_fb_ca + cA_1_all +
+      cA_fb_ca + cA_fb_ua)
+    (hBa_sk : TT_all + (eAa_uu + eAa_uc + eAa_cu + eAa_cc) = mB_all + uB_fb_ua + uB_fb_ca + cB_1_all +
+      cB_fb_ca + cB_fb_ua)
+    (hBa_ff : uA_sk_ffa + cA_0_ffa = uB_sk_ffa + cB_0_ffa)
+    (huAfbu_a : uA_fb_ua ≤ 1) (huBfbu_a : uB_fb_ua ≤ 1)
+    (hAa_fbu_bd : uA_fb_ua + cA_fb_ua ≤ eAa_cu) (hAa_fbc_bd : uA_fb_ca + cA_fb_ca ≤ eAa_uc + eAa_cc)
+    (hBa_fbu_bd : uB_fb_ua + cB_fb_ua ≤ eBa_cu) (hBa_fbc_bd : uB_fb_ca + cB_fb_ca ≤ eBa_uc + eBa_cc)
+    (hAa_c : cA_1_all + cA_fb_ca + cA_fb_ua + cA_0_ffa + eAa_cu + 2 * eAa_cc + eAa_uc ≤
+      (cA_notA2 + eA_uc + eA_cc) + cA_out)
+    (hBa_c : cB_1_all + cB_fb_ca + cB_fb_ua + cB_0_ffa + eBa_cu + 2 * eBa_cc + eBa_uc ≤
+      ((cB_1 + cB_fb_c + cB_fb_u + cB_0_ff + eB_cu + eB_cc) + eB_uc + eB_cc) + cB_out)
+    (hAa_u : mA_all + uA_fb_ua + uA_fb_ca + uA_sk_ffa + 2 * eAa_uu + eAa_uc + eAa_cu ≤ uA_in + uA_out)
+    (hBa_u : mB_all + uB_fb_ua + uB_fb_ca + uB_sk_ffa + 2 * eBa_uu + eBa_uc + eBa_cu ≤ uB_in + uB_out)
+    (hAa_m1 : mA_all + uA_fb_ua + cA_fb_ua ≤ cA1) (hBa_m1 : mB_all + uB_fb_ua + cB_fb_ua ≤ cB1)
+    (m_eA_uu : eA_uu ≤ eAa_uu) (m_eA_uc : eA_uc ≤ eAa_uc) (m_eA_cu : eA_cu ≤ eAa_cu) (m_eA_cc : eA_cc ≤ eAa_cc)
+    (m_eB_uu : eB_uu ≤ eBa_uu) (m_eB_uc : eB_uc ≤ eBa_uc) (m_eB_cu : eB_cu ≤ eBa_cu) (m_eB_cc : eB_cc ≤ eBa_cc)
+    (m_mA_1 : mA_1 ≤ mA_all) (m_uA_fb_u : uA_fb_u ≤ uA_fb_ua) (m_uA_fb_c : uA_fb_c ≤ uA_fb_ca)
+    (m_cA_1 : cA_1 ≤ cA_1_all) (m_cA_fb_c : cA_fb_c ≤ cA_fb_ca) (m_cA_fb_u : cA_fb_u ≤ cA_fb_ua)
+    (m_cA_0_ff : cA_0_ff ≤ cA_0_ffa) (m_uA_sk_ff : uA_sk_ff ≤ uA_sk_ffa)
+    (m_mB_1 : mB_1 ≤ mB_all) (m_uB_fb_u : uB_fb_u ≤ uB_fb_ua) (m_uB_fb_c : uB_fb_c ≤ uB_fb_ca)
+    (m_cB_1 : cB_1 ≤ cB_1_all) (m_cB_fb_c : cB_fb_c ≤ cB_fb_ca) (m_cB_fb_u : cB_fb_u ≤ cB_fb_ua)
+    (m_cB_0_ff : cB_0_ff ≤ cB_0_ffa) (m_uB_sk_ff : uB_sk_ff ≤ uB_sk_ffa)
+    (hPhi2m_ev_impl : L % 2 = 0 → 2 * uB1 + 2 ≤ 2 * cA1 + L ∧ 2 * uA1 + 2 ≤ 2 * cB1 + L)
+    (hPhi2m_od_impl : L % 2 = 1 → 2 * uB1 + 1 ≤ 2 * cA1 + L)
+    (hPhiD2m_od_impl : L % 2 = 1 → 2 * uA1 + 1 ≤ 2 * cB1 + L)
+    (hL1_eA_impl : L = 1 → eA_uu + eA_cu ≤ (cB_1 + cB_fb_c + cB_fb_u + cB_0_ff + eB_cu + eB_cc) + eB_uc + eB_cc)
+    (hskA_ev_impl : L % 2 = 0 → 2 * uA1 + 2 * mA_1 + 2 * uA_fb_u + 2 * uA_fb_c + 2 * eA_uu + 2 ≤ 2 * cB1 +
+       2 * ((cB_1 + cB_fb_c + cB_fb_u + cB_0_ff + eB_cu + eB_cc) + eB_uc + eB_cc) + L)
+    (hskA_od_impl : L % 2 = 1 → 2 * uA1 + 2 * mA_1 + 2 * uA_fb_u + 2 * uA_fb_c + 2 * eA_uu + 1 ≤ 2 * cB1 +
+       2 * ((cB_1 + cB_fb_c + cB_fb_u + cB_0_ff + eB_cu + eB_cc) + eB_uc + eB_cc) + L)
+    (hskB_ev_impl : L % 2 = 0 → 2 * uB1 + 2 * mB_1 + 2 * uB_fb_u + 2 * uB_fb_c + 2 * eB_uu + 2 ≤ 2 * cA1 +
+       2 * (cA_notA2 + eA_uc + eA_cc) + L)
+    (hskB_od_impl : L % 2 = 1 → 2 * uB1 + 2 * mB_1 + 2 * uB_fb_u + 2 * uB_fb_c + 2 * eB_uu + 1 ≤ 2 * cA1 +
+       2 * (cA_notA2 + eA_uc + eA_cc) + L)
+    (hPhi_ev_impl : L % 2 = 0 → 2 * uB1 + 2 * uB_in + 2 ≤ 2 * eB_uu + 2 * eB_uc + 2 * cA1 + 2 * cA_notA2 + L)
+    (hPhi_od_impl : L % 2 = 1 → 2 * uB1 + 2 * uB_in + 1 ≤ 2 * eB_uu + 2 * eB_uc + 2 * cA1 + 2 * cA_notA2 + L)
+    (hremB0 : remB = 0) (hpS_u : uA_out ≤ d_out) (hpS_d : d_out ≤ cA_out)
+    (hSd2 : cA_1_all + uA_fb_ca + cA_fb_ca + d_out ≤ cA_1 + uA_fb_c + cA_fb_c + cA_out + d_out_leM + strad_fb)
+    (hcAna2 : cA_notA2 = (cA_1 + cA_fb_c + cA_fb_u + cA_0_ff + eA_cu + eA_cc))
+    (hremA1 : remA = 1) (hstr1 : strad_fb ≤ 1) (hstre : strad_fb ≤ eA_uc + eA_cc)
+    (hPhiD_o : (2 ≤ L ∧ 2 * uA1 + 2 * uA_in ≤ 2 * eA_uu + 2 * eA_cu + 2 * cB1 + 2 * ((cB_1 + cB_fb_c + cB_fb_u +
+       cB_0_ff + eB_cu + eB_cc) + eB_uc + eB_cc) + L) ∨ (L = 1 ∧ uA1 + uA_in ≤ eA_uu + eA_cu + cB1 + ((cB_1 +
+       cB_fb_c + cB_fb_u + cB_0_ff + eB_cu + eB_cc) + eB_uc + eB_cc)))
+    (hAu_in_impl : 1 ≤ uA_sk_ff + eA_uu + eA_uc + uA_fb_u + uA_fb_c → cA1 ≤ mA_1 + eA_cu)
+    (hBu_in_impl : 1 ≤ uB_sk_ff + eB_uu + eB_uc + uB_fb_u + uB_fb_c → cB1 ≤ mB_1 + eB_cu)
+    (hAu_a_impl : 1 ≤ uA_sk_ffa + eAa_uu + eAa_uc + uA_fb_ua + uA_fb_ca → cA1 ≤ mA_all + eAa_cu)
+    (hBu_a_impl : 1 ≤ uB_sk_ffa + eBa_uu + eBa_uc + uB_fb_ua + uB_fb_ca → cB1 ≤ mB_all + eBa_cu)
+    (heA_fb_gt_impl : m + 1 ≤ uA1 + uA_in → eA_uu + eA_cu + m ≤ uA1 + uA_in + bothTT + (eB_uu + eB_uc + eB_cu +
+       eB_cc) + 1)
+    (hmA_eq_impl : m + 1 ≤ uA1 + uA_in → mA_all = mA_1)
+    (hfbAc_eq_impl : m + 1 ≤ uA1 + uA_in → cA_fb_ua = cA_fb_u)
+    (hfbAu_impl : m + 1 ≤ uA1 + uA_in → uA_fb_ua ≤ uA_fb_u + 1)
+    (heA_fb_le_impl : uA1 + uA_in ≤ m → eA_uu + eA_cu ≤ bothTT + (eB_uu + eB_uc + eB_cu + eB_cc) + 1)
+    (heB_fb_gt_impl : m + 1 ≤ uB1 + uB_in → eB_uu + eB_cu + m ≤ uB1 + uB_in + bothTT + (eA_uu + eA_uc + eA_cu +
+       eA_cc) + 1)
+    (hmB_eq_impl : m + 1 ≤ uB1 + uB_in → mB_all = mB_1)
+    (hfbBc_eq_impl : m + 1 ≤ uB1 + uB_in → cB_fb_ua = cB_fb_u)
+    (hfbBu_impl : m + 1 ≤ uB1 + uB_in → uB_fb_ua ≤ uB_fb_u + 1)
+    (heB_fb_le_impl : uB1 + uB_in ≤ m → eB_uu + eB_cu ≤ bothTT + (eA_uu + eA_uc + eA_cu + eA_cc) + 1)
+    (hd_gt_impl : m + 1 ≤ uA1 + uA_in → d_out_leM = 0)
+    (hd_le_impl : uA1 + uA_in ≤ m → uA1 + uA_in + d_out_leM ≤ m ∧ (d_out_leM = d_out ∨ uA1 + uA_in +
+       d_out_leM = m))
+    (hL1 : L = 1) (hLod : L % 2 = 1)
+    (hPhiD1 : uA1 + uA_in ≤ eA_uu + eA_cu + cB1 + ((cB_1 + cB_fb_c + cB_fb_u + cB_0_ff + eB_cu + eB_cc) + eB_uc +
+       eB_cc))
+    (hAi0 : uA_sk_ff + eA_uu + eA_uc + uA_fb_u + uA_fb_c = 0)
+    : False := by
+  let env := envC2 L m uA1 cA1 uB1 cB1 uA_in uB_in uA_out cA_out uB_out cB_out d_out d_out_leM strad_fb bothTT
+    remA remB eA_uu eA_uc eA_cu eA_cc eB_uu eB_uc eB_cu eB_cc cA_notA2 cA_0_ff mA_1 uA_fb_u uA_fb_c cA_1 cA_fb_c
+    cA_fb_u uA_sk_ff cB_0_ff mB_1 uB_fb_u uB_fb_c cB_1 cB_fb_c cB_fb_u uB_sk_ff n_out TT_all remA_all remB_all
+    eAa_uu eAa_uc eAa_cu eAa_cc eBa_uu eBa_uc eBa_cu eBa_cc cA_0_ffa mA_all uA_fb_ua uA_fb_ca cA_1_all cA_fb_ca
+    cA_fb_ua uA_sk_ffa cB_0_ffa mB_all uB_fb_ua uB_fb_ca cB_1_all cB_fb_ca cB_fb_ua uB_sk_ffa
+  have mkH := mkHenC2 L m uA1 cA1 uB1 cB1 uA_in uB_in uA_out cA_out uB_out cB_out d_out d_out_leM strad_fb bothTT
+    remA remB eA_uu eA_uc eA_cu eA_cc eB_uu eB_uc eB_cu eB_cc cA_notA2 cA_0_ff mA_1 uA_fb_u uA_fb_c cA_1 cA_fb_c
+    cA_fb_u uA_sk_ff cB_0_ff mB_1 uB_fb_u uB_fb_c cB_1 cB_fb_c cB_fb_u uB_sk_ff n_out TT_all remA_all remB_all
+    eAa_uu eAa_uc eAa_cu eAa_cc eBa_uu eBa_uc eBa_cu eBa_cc cA_0_ffa mA_all uA_fb_ua uA_fb_ca cA_1_all cA_fb_ca
+    cA_fb_ua uA_sk_ffa cB_0_ffa mB_all uB_fb_ua uB_fb_ca cB_1_all cB_fb_ca cB_fb_ua uB_sk_ffa hmA hmB hbA hbB
+    hk_globA hk_globB hrcA_in hrcB_in hw_tot hw_gt2m hep_all hrcA_all hrcB_all hrab_all hra_all hmTT hmFF hmEA
+    hmEB hd_leM_bd hA_sk hB_sk hB_ff huAfbu_1 huBfbu_1 hA_fbu_bd hA_fbc_bd hB_fbu_bd hB_fbc_bd huA_in_lb huB_in_lb
+    hAm1 hBm1 hA_tail_fbu hA_tail_fbc hB_tail_fbu hB_tail_fbc hAa_sk hBa_sk hBa_ff huAfbu_a huBfbu_a hAa_fbu_bd
+    hAa_fbc_bd hBa_fbu_bd hBa_fbc_bd hAa_c hBa_c hAa_u hBa_u hAa_m1 hBa_m1 m_eA_uu m_eA_uc m_eA_cu m_eA_cc m_eB_uu
+    m_eB_uc m_eB_cu m_eB_cc m_mA_1 m_uA_fb_u m_uA_fb_c m_cA_1 m_cA_fb_c m_cA_fb_u m_cA_0_ff m_uA_sk_ff m_mB_1
+    m_uB_fb_u m_uB_fb_c m_cB_1 m_cB_fb_c m_cB_fb_u m_cB_0_ff m_uB_sk_ff
+  have hBu_in_d : (1 ≤ uB_sk_ff + eB_uu + eB_uc + uB_fb_u + uB_fb_c) ∨
+      (uB_sk_ff + eB_uu + eB_uc + uB_fb_u + uB_fb_c = 0) :=
+    (Nat.eq_zero_or_pos _).elim Or.inr Or.inl
+  have hAu_a_d : (1 ≤ uA_sk_ffa + eAa_uu + eAa_uc + uA_fb_ua + uA_fb_ca) ∨
+      (uA_sk_ffa + eAa_uu + eAa_uc + uA_fb_ua + uA_fb_ca = 0) :=
+    (Nat.eq_zero_or_pos _).elim Or.inr Or.inl
+  have hBu_a_d : (1 ≤ uB_sk_ffa + eBa_uu + eBa_uc + uB_fb_ua + uB_fb_ca) ∨
+      (uB_sk_ffa + eBa_uu + eBa_uc + uB_fb_ua + uB_fb_ca = 0) :=
+    (Nat.eq_zero_or_pos _).elim Or.inr Or.inl
+  have hAgt_d : (m + 1 ≤ uA1 + uA_in) ∨ (uA1 + uA_in ≤ m) := Nat.lt_or_ge m (uA1 + uA_in)
+  have hBgt_d : (m + 1 ≤ uB1 + uB_in) ∨ (uB1 + uB_in ≤ m) := Nat.lt_or_ge m (uB1 + uB_in)
+  rcases hBu_in_d with hBi1 | hBi0
+  · rcases hAu_a_d with hAa1 | hAa0
+    · have hBa1 := c2_mono_sk uB_sk_ff eB_uu eB_uc uB_fb_u uB_fb_c
+        uB_sk_ffa eBa_uu eBa_uc uB_fb_ua uB_fb_ca
+        m_uB_sk_ff m_eB_uu m_eB_uc m_uB_fb_u m_uB_fb_c hBi1
+      rcases hAgt_d with hAgt | hAle
+      · rcases hBgt_d with hBgt | hBle
+        · have hd0 := hd_gt_impl hAgt
+          exact checkCert_sound env tblC2
+            (enC2 ⟨true, 0, true, false, true, true, true, true, true, 0⟩) (mkH
+ ⟨true, 0, true, false, true, true, true, true, true, 0⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+              (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+              (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+              bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+              (fun _ => hd0) (fun _ h => bC h) (fun h _ => bC h) nC (fun _ h => nC h) (fun h _ => bC h)
+              (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC
+              (fun _ => hPhi_od_impl hLod) bC bC bC bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1)
+              bC (fun _ => hAi0) (fun _ => ⟨hBi1, hBu_in_impl hBi1⟩) bC
+              (fun _ => ⟨hAgt, heA_fb_gt_impl hAgt, hmA_eq_impl hAgt, hfbAc_eq_impl hAgt⟩) bC
+              (fun _ h => bC h) (fun _ _ => hfbAu_impl hAgt)
+              (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+              (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+              (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_89 c2Chk_180
+        · have hd0 := hd_gt_impl hAgt
+          exact checkCert_sound env tblC2
+            (enC2 ⟨true, 0, true, false, true, true, true, true, false, 0⟩) (mkH
+ ⟨true, 0, true, false, true, true, true, true, false, 0⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+              (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+              (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+              bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+              (fun _ => hd0) (fun _ h => bC h) (fun h _ => bC h) nC (fun _ h => nC h) (fun h _ => bC h)
+              (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC
+              (fun _ => hPhi_od_impl hLod) bC bC bC bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1)
+              bC (fun _ => hAi0) (fun _ => ⟨hBi1, hBu_in_impl hBi1⟩) bC
+              (fun _ => ⟨hAgt, heA_fb_gt_impl hAgt, hmA_eq_impl hAgt, hfbAc_eq_impl hAgt⟩) bC
+              (fun _ h => bC h) (fun _ _ => hfbAu_impl hAgt) bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩)
+              (fun h _ => bC h) (fun h _ => bC h) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+              (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_88 c2Chk_181
+      · rcases hBgt_d with hBgt | hBle
+        · rcases hd_le_impl hAle with ⟨hd_m, hd_eq | hd_m2⟩
+          · exact checkCert_sound env tblC2
+              (enC2 ⟨true, 0, true, false, true, true, true, false, true, 1⟩) (mkH
+ ⟨true, 0, true, false, true, true, true, false, true, 1⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+                (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+                (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                nC (fun _ _ => hd_m) (fun h _ => bC h) (fun _ => hd_eq) (fun _ h => nC h) (fun h _ => bC h)
+                (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC
+                (fun _ => hPhi_od_impl hLod) bC bC bC bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1)
+                bC (fun _ => hAi0) (fun _ => ⟨hBi1, hBu_in_impl hBi1⟩) bC
+                bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+                (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+                (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_86 c2Chk_182
+          · exact checkCert_sound env tblC2
+              (enC2 ⟨true, 0, true, false, true, true, true, false, true, 2⟩) (mkH
+ ⟨true, 0, true, false, true, true, true, false, true, 2⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+                (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+                (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                nC (fun _ _ => hd_m) (fun h _ => bC h) nC (fun _ _ => hd_m2) (fun h _ => bC h) (fun _ => hSd2) bC
+                (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC (fun _ => hPhi_od_impl hLod) bC bC bC
+                bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1) bC (fun _ => hAi0)
+                (fun _ => ⟨hBi1, hBu_in_impl hBi1⟩) bC bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩)
+                (fun h _ => bC h) (fun h _ => bC h)
+                (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+                (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+                (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_87 c2Chk_183
+        · rcases hd_le_impl hAle with ⟨hd_m, hd_eq | hd_m2⟩
+          · exact checkCert_sound env tblC2
+              (enC2 ⟨true, 0, true, false, true, true, true, false, false, 1⟩) (mkH
+ ⟨true, 0, true, false, true, true, true, false, false, 1⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+                (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+                (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                nC (fun _ _ => hd_m) (fun h _ => bC h) (fun _ => hd_eq) (fun _ h => nC h) (fun h _ => bC h)
+                (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC
+                (fun _ => hPhi_od_impl hLod) bC bC bC bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1)
+                bC (fun _ => hAi0) (fun _ => ⟨hBi1, hBu_in_impl hBi1⟩) bC
+                bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_84 c2Chk_184
+          · exact checkCert_sound env tblC2
+              (enC2 ⟨true, 0, true, false, true, true, true, false, false, 2⟩) (mkH
+ ⟨true, 0, true, false, true, true, true, false, false, 2⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+                (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+                (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                nC (fun _ _ => hd_m) (fun h _ => bC h) nC (fun _ _ => hd_m2) (fun h _ => bC h) (fun _ => hSd2) bC
+                (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC (fun _ => hPhi_od_impl hLod) bC bC bC
+                bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1) bC (fun _ => hAi0)
+                (fun _ => ⟨hBi1, hBu_in_impl hBi1⟩) bC bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩)
+                (fun h _ => bC h) (fun h _ => bC h) bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩)
+                (fun h _ => bC h) (fun h _ => bC h) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+                (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_85 c2Chk_185
+    · have hBa1 := c2_mono_sk uB_sk_ff eB_uu eB_uc uB_fb_u uB_fb_c
+        uB_sk_ffa eBa_uu eBa_uc uB_fb_ua uB_fb_ca
+        m_uB_sk_ff m_eB_uu m_eB_uc m_uB_fb_u m_uB_fb_c hBi1
+      rcases hAgt_d with hAgt | hAle
+      · rcases hBgt_d with hBgt | hBle
+        · have hd0 := hd_gt_impl hAgt
+          exact checkCert_sound env tblC2
+            (enC2 ⟨true, 0, true, false, true, false, true, true, true, 0⟩) (mkH
+ ⟨true, 0, true, false, true, false, true, true, true, 0⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+              (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+              (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+              bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+              (fun _ => hd0) (fun _ h => bC h) (fun h _ => bC h) nC (fun _ h => nC h) (fun h _ => bC h)
+              (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC
+              (fun _ => hPhi_od_impl hLod) bC bC bC bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1)
+              bC (fun _ => hAi0) (fun _ => ⟨hBi1, hBu_in_impl hBi1⟩) bC
+              (fun _ => ⟨hAgt, heA_fb_gt_impl hAgt, hmA_eq_impl hAgt, hfbAc_eq_impl hAgt⟩) bC
+              (fun _ h => bC h) (fun _ _ => hfbAu_impl hAgt)
+              (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+              (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) bC (fun _ => hAa0)
+              (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_83 c2Chk_186
+        · have hd0 := hd_gt_impl hAgt
+          exact checkCert_sound env tblC2
+            (enC2 ⟨true, 0, true, false, true, false, true, true, false, 0⟩) (mkH
+ ⟨true, 0, true, false, true, false, true, true, false, 0⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+              (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+              (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+              bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+              (fun _ => hd0) (fun _ h => bC h) (fun h _ => bC h) nC (fun _ h => nC h) (fun h _ => bC h)
+              (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC
+              (fun _ => hPhi_od_impl hLod) bC bC bC bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1)
+              bC (fun _ => hAi0) (fun _ => ⟨hBi1, hBu_in_impl hBi1⟩) bC
+              (fun _ => ⟨hAgt, heA_fb_gt_impl hAgt, hmA_eq_impl hAgt, hfbAc_eq_impl hAgt⟩) bC
+              (fun _ h => bC h) (fun _ _ => hfbAu_impl hAgt) bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩)
+              (fun h _ => bC h) (fun h _ => bC h) bC (fun _ => hAa0) (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC
+              ) c2Cert_82 c2Chk_187
+      · rcases hBgt_d with hBgt | hBle
+        · rcases hd_le_impl hAle with ⟨hd_m, hd_eq | hd_m2⟩
+          · exact checkCert_sound env tblC2
+              (enC2 ⟨true, 0, true, false, true, false, true, false, true, 1⟩) (mkH
+ ⟨true, 0, true, false, true, false, true, false, true, 1⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+                (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+                (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                nC (fun _ _ => hd_m) (fun h _ => bC h) (fun _ => hd_eq) (fun _ h => nC h) (fun h _ => bC h)
+                (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC
+                (fun _ => hPhi_od_impl hLod) bC bC bC bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1)
+                bC (fun _ => hAi0) (fun _ => ⟨hBi1, hBu_in_impl hBi1⟩) bC
+                bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+                (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) bC (fun _ => hAa0)
+                (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_80 c2Chk_188
+          · exact checkCert_sound env tblC2
+              (enC2 ⟨true, 0, true, false, true, false, true, false, true, 2⟩) (mkH
+ ⟨true, 0, true, false, true, false, true, false, true, 2⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+                (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+                (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                nC (fun _ _ => hd_m) (fun h _ => bC h) nC (fun _ _ => hd_m2) (fun h _ => bC h) (fun _ => hSd2) bC
+                (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC (fun _ => hPhi_od_impl hLod) bC bC bC
+                bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1) bC (fun _ => hAi0)
+                (fun _ => ⟨hBi1, hBu_in_impl hBi1⟩) bC bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩)
+                (fun h _ => bC h) (fun h _ => bC h)
+                (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+                (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) bC (fun _ => hAa0)
+                (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_81 c2Chk_189
+        · rcases hd_le_impl hAle with ⟨hd_m, hd_eq | hd_m2⟩
+          · exact checkCert_sound env tblC2
+              (enC2 ⟨true, 0, true, false, true, false, true, false, false, 1⟩) (mkH
+ ⟨true, 0, true, false, true, false, true, false, false, 1⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+                (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+                (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                nC (fun _ _ => hd_m) (fun h _ => bC h) (fun _ => hd_eq) (fun _ h => nC h) (fun h _ => bC h)
+                (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC
+                (fun _ => hPhi_od_impl hLod) bC bC bC bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1)
+                bC (fun _ => hAi0) (fun _ => ⟨hBi1, hBu_in_impl hBi1⟩) bC
+                bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩) (fun h _ => bC h) (fun h _ => bC h) bC (fun _ => hAa0)
+                (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_78 c2Chk_190
+          · exact checkCert_sound env tblC2
+              (enC2 ⟨true, 0, true, false, true, false, true, false, false, 2⟩) (mkH
+ ⟨true, 0, true, false, true, false, true, false, false, 2⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+                (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+                (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                nC (fun _ _ => hd_m) (fun h _ => bC h) nC (fun _ _ => hd_m2) (fun h _ => bC h) (fun _ => hSd2) bC
+                (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC (fun _ => hPhi_od_impl hLod) bC bC bC
+                bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1) bC (fun _ => hAi0)
+                (fun _ => ⟨hBi1, hBu_in_impl hBi1⟩) bC bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩)
+                (fun h _ => bC h) (fun h _ => bC h) bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩)
+                (fun h _ => bC h) (fun h _ => bC h) bC (fun _ => hAa0) (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC
+                ) c2Cert_79 c2Chk_191
+  · rcases hAu_a_d with hAa1 | hAa0
+    · rcases hBu_a_d with hBa1 | hBa0
+      · rcases hAgt_d with hAgt | hAle
+        · rcases hBgt_d with hBgt | hBle
+          · have hd0 := hd_gt_impl hAgt
+            exact checkCert_sound env tblC2
+              (enC2 ⟨true, 0, true, false, false, true, true, true, true, 0⟩) (mkH
+ ⟨true, 0, true, false, false, true, true, true, true, 0⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+                (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+                (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                (fun _ => hd0) (fun _ h => bC h) (fun h _ => bC h) nC (fun _ h => nC h) (fun h _ => bC h)
+                (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC
+                (fun _ => hPhi_od_impl hLod) bC bC bC bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1)
+                bC (fun _ => hAi0) bC (fun _ => hBi0)
+                (fun _ => ⟨hAgt, heA_fb_gt_impl hAgt, hmA_eq_impl hAgt, hfbAc_eq_impl hAgt⟩) bC
+                (fun _ h => bC h) (fun _ _ => hfbAu_impl hAgt)
+                (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+                (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+                (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_77 c2Chk_192
+          · have hd0 := hd_gt_impl hAgt
+            exact checkCert_sound env tblC2
+              (enC2 ⟨true, 0, true, false, false, true, true, true, false, 0⟩) (mkH
+ ⟨true, 0, true, false, false, true, true, true, false, 0⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+                (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+                (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                (fun _ => hd0) (fun _ h => bC h) (fun h _ => bC h) nC (fun _ h => nC h) (fun h _ => bC h)
+                (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC
+                (fun _ => hPhi_od_impl hLod) bC bC bC bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1)
+                bC (fun _ => hAi0) bC (fun _ => hBi0)
+                (fun _ => ⟨hAgt, heA_fb_gt_impl hAgt, hmA_eq_impl hAgt, hfbAc_eq_impl hAgt⟩) bC
+                (fun _ h => bC h) (fun _ _ => hfbAu_impl hAgt) bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩)
+                (fun h _ => bC h) (fun h _ => bC h) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+                (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_76 c2Chk_193
+        · rcases hBgt_d with hBgt | hBle
+          · rcases hd_le_impl hAle with ⟨hd_m, hd_eq | hd_m2⟩
+            · exact checkCert_sound env tblC2
+                (enC2 ⟨true, 0, true, false, false, true, true, false, true, 1⟩) (mkH
+ ⟨true, 0, true, false, false, true, true, false, true, 1⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+                  (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+                  (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                  bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                  nC (fun _ _ => hd_m) (fun h _ => bC h) (fun _ => hd_eq) (fun _ h => nC h) (fun h _ => bC h)
+                  (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC
+                  (fun _ => hPhi_od_impl hLod) bC bC bC bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1)
+                  bC (fun _ => hAi0) bC (fun _ => hBi0) bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩)
+                  (fun h _ => bC h) (fun h _ => bC h)
+                  (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+                  (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+                  (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_74 c2Chk_194
+            · exact checkCert_sound env tblC2
+                (enC2 ⟨true, 0, true, false, false, true, true, false, true, 2⟩) (mkH
+ ⟨true, 0, true, false, false, true, true, false, true, 2⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+                  (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+                  (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                  bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                  nC (fun _ _ => hd_m) (fun h _ => bC h) nC (fun _ _ => hd_m2) (fun h _ => bC h)
+                  (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC
+                  (fun _ => hPhi_od_impl hLod) bC bC bC bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1)
+                  bC (fun _ => hAi0) bC (fun _ => hBi0) bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩)
+                  (fun h _ => bC h) (fun h _ => bC h)
+                  (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+                  (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+                  (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_75 c2Chk_195
+          · rcases hd_le_impl hAle with ⟨hd_m, hd_eq | hd_m2⟩
+            · exact checkCert_sound env tblC2
+                (enC2 ⟨true, 0, true, false, false, true, true, false, false, 1⟩) (mkH
+ ⟨true, 0, true, false, false, true, true, false, false, 1⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+                  (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+                  (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                  bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                  nC (fun _ _ => hd_m) (fun h _ => bC h) (fun _ => hd_eq) (fun _ h => nC h) (fun h _ => bC h)
+                  (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC
+                  (fun _ => hPhi_od_impl hLod) bC bC bC bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1)
+                  bC (fun _ => hAi0) bC (fun _ => hBi0) bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩)
+                  (fun h _ => bC h) (fun h _ => bC h) bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩)
+                  (fun h _ => bC h) (fun h _ => bC h) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+                  (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_72 c2Chk_196
+            · exact checkCert_sound env tblC2
+                (enC2 ⟨true, 0, true, false, false, true, true, false, false, 2⟩) (mkH
+ ⟨true, 0, true, false, false, true, true, false, false, 2⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+                  (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+                  (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                  bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                  nC (fun _ _ => hd_m) (fun h _ => bC h) nC (fun _ _ => hd_m2) (fun h _ => bC h)
+                  (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC
+                  (fun _ => hPhi_od_impl hLod) bC bC bC bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1)
+                  bC (fun _ => hAi0) bC (fun _ => hBi0) bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩)
+                  (fun h _ => bC h) (fun h _ => bC h) bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩)
+                  (fun h _ => bC h) (fun h _ => bC h) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+                  (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_73 c2Chk_197
+      · rcases hAgt_d with hAgt | hAle
+        · rcases hBgt_d with hBgt | hBle
+          · have hd0 := hd_gt_impl hAgt
+            exact checkCert_sound env tblC2
+              (enC2 ⟨true, 0, true, false, false, true, false, true, true, 0⟩) (mkH
+ ⟨true, 0, true, false, false, true, false, true, true, 0⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+                (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+                (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                (fun _ => hd0) (fun _ h => bC h) (fun h _ => bC h) nC (fun _ h => nC h) (fun h _ => bC h)
+                (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC
+                (fun _ => hPhi_od_impl hLod) bC bC bC bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1)
+                bC (fun _ => hAi0) bC (fun _ => hBi0)
+                (fun _ => ⟨hAgt, heA_fb_gt_impl hAgt, hmA_eq_impl hAgt, hfbAc_eq_impl hAgt⟩) bC
+                (fun _ h => bC h) (fun _ _ => hfbAu_impl hAgt)
+                (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+                (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+                bC (fun _ => hBa0)) c2Cert_71 c2Chk_198
+          · have hd0 := hd_gt_impl hAgt
+            exact checkCert_sound env tblC2
+              (enC2 ⟨true, 0, true, false, false, true, false, true, false, 0⟩) (mkH
+ ⟨true, 0, true, false, false, true, false, true, false, 0⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+                (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+                (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                (fun _ => hd0) (fun _ h => bC h) (fun h _ => bC h) nC (fun _ h => nC h) (fun h _ => bC h)
+                (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC
+                (fun _ => hPhi_od_impl hLod) bC bC bC bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1)
+                bC (fun _ => hAi0) bC (fun _ => hBi0)
+                (fun _ => ⟨hAgt, heA_fb_gt_impl hAgt, hmA_eq_impl hAgt, hfbAc_eq_impl hAgt⟩) bC
+                (fun _ h => bC h) (fun _ _ => hfbAu_impl hAgt) bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩)
+                (fun h _ => bC h) (fun h _ => bC h) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC bC (fun _ => hBa0)
+                ) c2Cert_70 c2Chk_199
+        · rcases hBgt_d with hBgt | hBle
+          · rcases hd_le_impl hAle with ⟨hd_m, hd_eq | hd_m2⟩
+            · exact checkCert_sound env tblC2
+                (enC2 ⟨true, 0, true, false, false, true, false, false, true, 1⟩) (mkH
+ ⟨true, 0, true, false, false, true, false, false, true, 1⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+                  (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+                  (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                  bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                  nC (fun _ _ => hd_m) (fun h _ => bC h) (fun _ => hd_eq) (fun _ h => nC h) (fun h _ => bC h)
+                  (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC
+                  (fun _ => hPhi_od_impl hLod) bC bC bC bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1)
+                  bC (fun _ => hAi0) bC (fun _ => hBi0) bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩)
+                  (fun h _ => bC h) (fun h _ => bC h)
+                  (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+                  (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+                  bC (fun _ => hBa0)) c2Cert_68 c2Chk_200
+            · exact checkCert_sound env tblC2
+                (enC2 ⟨true, 0, true, false, false, true, false, false, true, 2⟩) (mkH
+ ⟨true, 0, true, false, false, true, false, false, true, 2⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+                  (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+                  (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                  bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                  nC (fun _ _ => hd_m) (fun h _ => bC h) nC (fun _ _ => hd_m2) (fun h _ => bC h)
+                  (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC
+                  (fun _ => hPhi_od_impl hLod) bC bC bC bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1)
+                  bC (fun _ => hAi0) bC (fun _ => hBi0) bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩)
+                  (fun h _ => bC h) (fun h _ => bC h)
+                  (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+                  (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+                  bC (fun _ => hBa0)) c2Cert_69 c2Chk_201
+          · rcases hd_le_impl hAle with ⟨hd_m, hd_eq | hd_m2⟩
+            · exact checkCert_sound env tblC2
+                (enC2 ⟨true, 0, true, false, false, true, false, false, false, 1⟩) (mkH
+ ⟨true, 0, true, false, false, true, false, false, false, 1⟩ (fun _ => hL1) nC nC nC
+                  (fun _ => hPhi2m_od_impl hLod) (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC
+                  (fun _ => hskA_od_impl hLod) nC (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC
+                  (fun _ => hremA1) (fun h _ => bC h) bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h)
+                  (fun _ => hpS_u) (fun _ => hpS_d) bC bC nC (fun _ _ => hd_m) (fun h _ => bC h) (fun _ => hd_eq)
+                  (fun _ h => nC h) (fun h _ => bC h) (fun _ => hSd2) bC (fun _ => hcAna2) bC
+                  (fun h _ => bC h) (fun h _ => bC h) nC (fun _ => hPhi_od_impl hLod) bC bC bC bC
+                  (fun _ _ h => bC h) (fun _ _ _ => hPhiD1) bC (fun _ => hAi0) bC (fun _ => hBi0)
+                  bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                  bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                  (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC bC (fun _ => hBa0)) c2Cert_66 c2Chk_202
+            · exact checkCert_sound env tblC2
+                (enC2 ⟨true, 0, true, false, false, true, false, false, false, 2⟩) (mkH
+ ⟨true, 0, true, false, false, true, false, false, false, 2⟩ (fun _ => hL1) nC nC nC
+                  (fun _ => hPhi2m_od_impl hLod) (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC
+                  (fun _ => hskA_od_impl hLod) nC (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC
+                  (fun _ => hremA1) (fun h _ => bC h) bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h)
+                  (fun _ => hpS_u) (fun _ => hpS_d) bC bC nC (fun _ _ => hd_m) (fun h _ => bC h) nC
+                  (fun _ _ => hd_m2) (fun h _ => bC h) (fun _ => hSd2) bC (fun _ => hcAna2) bC
+                  (fun h _ => bC h) (fun h _ => bC h) nC (fun _ => hPhi_od_impl hLod) bC bC bC bC
+                  (fun _ _ h => bC h) (fun _ _ _ => hPhiD1) bC (fun _ => hAi0) bC (fun _ => hBi0)
+                  bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                  bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                  (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC bC (fun _ => hBa0)) c2Cert_67 c2Chk_203
+    · rcases hBu_a_d with hBa1 | hBa0
+      · rcases hAgt_d with hAgt | hAle
+        · rcases hBgt_d with hBgt | hBle
+          · have hd0 := hd_gt_impl hAgt
+            exact checkCert_sound env tblC2
+              (enC2 ⟨true, 0, true, false, false, false, true, true, true, 0⟩) (mkH
+ ⟨true, 0, true, false, false, false, true, true, true, 0⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+                (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+                (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                (fun _ => hd0) (fun _ h => bC h) (fun h _ => bC h) nC (fun _ h => nC h) (fun h _ => bC h)
+                (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC
+                (fun _ => hPhi_od_impl hLod) bC bC bC bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1)
+                bC (fun _ => hAi0) bC (fun _ => hBi0)
+                (fun _ => ⟨hAgt, heA_fb_gt_impl hAgt, hmA_eq_impl hAgt, hfbAc_eq_impl hAgt⟩) bC
+                (fun _ h => bC h) (fun _ _ => hfbAu_impl hAgt)
+                (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+                (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) bC (fun _ => hAa0)
+                (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_65 c2Chk_204
+          · have hd0 := hd_gt_impl hAgt
+            exact checkCert_sound env tblC2
+              (enC2 ⟨true, 0, true, false, false, false, true, true, false, 0⟩) (mkH
+ ⟨true, 0, true, false, false, false, true, true, false, 0⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+                (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+                (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                (fun _ => hd0) (fun _ h => bC h) (fun h _ => bC h) nC (fun _ h => nC h) (fun h _ => bC h)
+                (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC
+                (fun _ => hPhi_od_impl hLod) bC bC bC bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1)
+                bC (fun _ => hAi0) bC (fun _ => hBi0)
+                (fun _ => ⟨hAgt, heA_fb_gt_impl hAgt, hmA_eq_impl hAgt, hfbAc_eq_impl hAgt⟩) bC
+                (fun _ h => bC h) (fun _ _ => hfbAu_impl hAgt) bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩)
+                (fun h _ => bC h) (fun h _ => bC h) bC (fun _ => hAa0) (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC
+                ) c2Cert_64 c2Chk_205
+        · rcases hBgt_d with hBgt | hBle
+          · rcases hd_le_impl hAle with ⟨hd_m, hd_eq | hd_m2⟩
+            · exact checkCert_sound env tblC2
+                (enC2 ⟨true, 0, true, false, false, false, true, false, true, 1⟩) (mkH
+ ⟨true, 0, true, false, false, false, true, false, true, 1⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+                  (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+                  (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                  bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                  nC (fun _ _ => hd_m) (fun h _ => bC h) (fun _ => hd_eq) (fun _ h => nC h) (fun h _ => bC h)
+                  (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC
+                  (fun _ => hPhi_od_impl hLod) bC bC bC bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1)
+                  bC (fun _ => hAi0) bC (fun _ => hBi0) bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩)
+                  (fun h _ => bC h) (fun h _ => bC h)
+                  (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+                  (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) bC (fun _ => hAa0)
+                  (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_62 c2Chk_206
+            · exact checkCert_sound env tblC2
+                (enC2 ⟨true, 0, true, false, false, false, true, false, true, 2⟩) (mkH
+ ⟨true, 0, true, false, false, false, true, false, true, 2⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+                  (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+                  (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                  bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                  nC (fun _ _ => hd_m) (fun h _ => bC h) nC (fun _ _ => hd_m2) (fun h _ => bC h)
+                  (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC
+                  (fun _ => hPhi_od_impl hLod) bC bC bC bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1)
+                  bC (fun _ => hAi0) bC (fun _ => hBi0) bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩)
+                  (fun h _ => bC h) (fun h _ => bC h)
+                  (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+                  (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) bC (fun _ => hAa0)
+                  (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_63 c2Chk_207
+          · rcases hd_le_impl hAle with ⟨hd_m, hd_eq | hd_m2⟩
+            · exact checkCert_sound env tblC2
+                (enC2 ⟨true, 0, true, false, false, false, true, false, false, 1⟩) (mkH
+ ⟨true, 0, true, false, false, false, true, false, false, 1⟩ (fun _ => hL1) nC nC nC
+                  (fun _ => hPhi2m_od_impl hLod) (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC
+                  (fun _ => hskA_od_impl hLod) nC (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC
+                  (fun _ => hremA1) (fun h _ => bC h) bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h)
+                  (fun _ => hpS_u) (fun _ => hpS_d) bC bC nC (fun _ _ => hd_m) (fun h _ => bC h) (fun _ => hd_eq)
+                  (fun _ h => nC h) (fun h _ => bC h) (fun _ => hSd2) bC (fun _ => hcAna2) bC
+                  (fun h _ => bC h) (fun h _ => bC h) nC (fun _ => hPhi_od_impl hLod) bC bC bC bC
+                  (fun _ _ h => bC h) (fun _ _ _ => hPhiD1) bC (fun _ => hAi0) bC (fun _ => hBi0)
+                  bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                  bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩) (fun h _ => bC h) (fun h _ => bC h) bC (fun _ => hAa0)
+                  (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_60 c2Chk_208
+            · exact checkCert_sound env tblC2
+                (enC2 ⟨true, 0, true, false, false, false, true, false, false, 2⟩) (mkH
+ ⟨true, 0, true, false, false, false, true, false, false, 2⟩ (fun _ => hL1) nC nC nC
+                  (fun _ => hPhi2m_od_impl hLod) (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC
+                  (fun _ => hskA_od_impl hLod) nC (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC
+                  (fun _ => hremA1) (fun h _ => bC h) bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h)
+                  (fun _ => hpS_u) (fun _ => hpS_d) bC bC nC (fun _ _ => hd_m) (fun h _ => bC h) nC
+                  (fun _ _ => hd_m2) (fun h _ => bC h) (fun _ => hSd2) bC (fun _ => hcAna2) bC
+                  (fun h _ => bC h) (fun h _ => bC h) nC (fun _ => hPhi_od_impl hLod) bC bC bC bC
+                  (fun _ _ h => bC h) (fun _ _ _ => hPhiD1) bC (fun _ => hAi0) bC (fun _ => hBi0)
+                  bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                  bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩) (fun h _ => bC h) (fun h _ => bC h) bC (fun _ => hAa0)
+                  (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_61 c2Chk_209
+      · rcases hAgt_d with hAgt | hAle
+        · rcases hBgt_d with hBgt | hBle
+          · have hd0 := hd_gt_impl hAgt
+            exact checkCert_sound env tblC2
+              (enC2 ⟨true, 0, true, false, false, false, false, true, true, 0⟩) (mkH
+ ⟨true, 0, true, false, false, false, false, true, true, 0⟩ (fun _ => hL1) nC nC nC (fun _ => hPhi2m_od_impl hLod)
+                (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC (fun _ => hskA_od_impl hLod) nC
+                (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                (fun _ => hd0) (fun _ h => bC h) (fun h _ => bC h) nC (fun _ h => nC h) (fun h _ => bC h)
+                (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) nC
+                (fun _ => hPhi_od_impl hLod) bC bC bC bC (fun _ _ h => bC h) (fun _ _ _ => hPhiD1)
+                bC (fun _ => hAi0) bC (fun _ => hBi0)
+                (fun _ => ⟨hAgt, heA_fb_gt_impl hAgt, hmA_eq_impl hAgt, hfbAc_eq_impl hAgt⟩) bC
+                (fun _ h => bC h) (fun _ _ => hfbAu_impl hAgt)
+                (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+                (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) bC (fun _ => hAa0) bC (fun _ => hBa0)
+                ) c2Cert_59 c2Chk_210
+          · have hd0 := hd_gt_impl hAgt
+            exact checkCert_sound env tblC2
+              (enC2 ⟨true, 0, true, false, false, false, false, true, false, 0⟩) (mkH
+ ⟨true, 0, true, false, false, false, false, true, false, 0⟩ (fun _ => hL1) nC nC nC
+                (fun _ => hPhi2m_od_impl hLod) (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC
+                (fun _ => hskA_od_impl hLod) nC (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC
+                (fun _ => hremA1) (fun h _ => bC h) bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h)
+                (fun _ => hpS_u) (fun _ => hpS_d) bC bC (fun _ => hd0) (fun _ h => bC h) (fun h _ => bC h) nC
+                (fun _ h => nC h) (fun h _ => bC h) (fun _ => hSd2) bC (fun _ => hcAna2) bC
+                (fun h _ => bC h) (fun h _ => bC h) nC (fun _ => hPhi_od_impl hLod) bC bC bC bC
+                (fun _ _ h => bC h) (fun _ _ _ => hPhiD1) bC (fun _ => hAi0) bC (fun _ => hBi0)
+                (fun _ => ⟨hAgt, heA_fb_gt_impl hAgt, hmA_eq_impl hAgt, hfbAc_eq_impl hAgt⟩) bC
+                (fun _ h => bC h) (fun _ _ => hfbAu_impl hAgt) bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩)
+                (fun h _ => bC h) (fun h _ => bC h) bC (fun _ => hAa0) bC (fun _ => hBa0)) c2Cert_58 c2Chk_211
+        · rcases hBgt_d with hBgt | hBle
+          · rcases hd_le_impl hAle with ⟨hd_m, hd_eq | hd_m2⟩
+            · exact checkCert_sound env tblC2
+                (enC2 ⟨true, 0, true, false, false, false, false, false, true, 1⟩) (mkH
+ ⟨true, 0, true, false, false, false, false, false, true, 1⟩ (fun _ => hL1) nC nC nC
+                  (fun _ => hPhi2m_od_impl hLod) (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC
+                  (fun _ => hskA_od_impl hLod) nC (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC
+                  (fun _ => hremA1) (fun h _ => bC h) bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h)
+                  (fun _ => hpS_u) (fun _ => hpS_d) bC bC nC (fun _ _ => hd_m) (fun h _ => bC h) (fun _ => hd_eq)
+                  (fun _ h => nC h) (fun h _ => bC h) (fun _ => hSd2) bC (fun _ => hcAna2) bC
+                  (fun h _ => bC h) (fun h _ => bC h) nC (fun _ => hPhi_od_impl hLod) bC bC bC bC
+                  (fun _ _ h => bC h) (fun _ _ _ => hPhiD1) bC (fun _ => hAi0) bC (fun _ => hBi0)
+                  bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                  (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+                  (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) bC (fun _ => hAa0) bC (fun _ => hBa0)
+                  ) c2Cert_56 c2Chk_212
+            · exact checkCert_sound env tblC2
+                (enC2 ⟨true, 0, true, false, false, false, false, false, true, 2⟩) (mkH
+ ⟨true, 0, true, false, false, false, false, false, true, 2⟩ (fun _ => hL1) nC nC nC
+                  (fun _ => hPhi2m_od_impl hLod) (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC
+                  (fun _ => hskA_od_impl hLod) nC (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC
+                  (fun _ => hremA1) (fun h _ => bC h) bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h)
+                  (fun _ => hpS_u) (fun _ => hpS_d) bC bC nC (fun _ _ => hd_m) (fun h _ => bC h) nC
+                  (fun _ _ => hd_m2) (fun h _ => bC h) (fun _ => hSd2) bC (fun _ => hcAna2) bC
+                  (fun h _ => bC h) (fun h _ => bC h) nC (fun _ => hPhi_od_impl hLod) bC bC bC bC
+                  (fun _ _ h => bC h) (fun _ _ _ => hPhiD1) bC (fun _ => hAi0) bC (fun _ => hBi0)
+                  bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                  (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+                  (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) bC (fun _ => hAa0) bC (fun _ => hBa0)
+                  ) c2Cert_57 c2Chk_213
+          · rcases hd_le_impl hAle with ⟨hd_m, hd_eq | hd_m2⟩
+            · exact checkCert_sound env tblC2
+                (enC2 ⟨true, 0, true, false, false, false, false, false, false, 1⟩) (mkH
+ ⟨true, 0, true, false, false, false, false, false, false, 1⟩ (fun _ => hL1) nC nC nC
+                  (fun _ => hPhi2m_od_impl hLod) (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC
+                  (fun _ => hskA_od_impl hLod) nC (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC
+                  (fun _ => hremA1) (fun h _ => bC h) bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h)
+                  (fun _ => hpS_u) (fun _ => hpS_d) bC bC nC (fun _ _ => hd_m) (fun h _ => bC h) (fun _ => hd_eq)
+                  (fun _ h => nC h) (fun h _ => bC h) (fun _ => hSd2) bC (fun _ => hcAna2) bC
+                  (fun h _ => bC h) (fun h _ => bC h) nC (fun _ => hPhi_od_impl hLod) bC bC bC bC
+                  (fun _ _ h => bC h) (fun _ _ _ => hPhiD1) bC (fun _ => hAi0) bC (fun _ => hBi0)
+                  bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                  bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩) (fun h _ => bC h) (fun h _ => bC h) bC (fun _ => hAa0)
+                  bC (fun _ => hBa0)) c2Cert_54 c2Chk_214
+            · exact checkCert_sound env tblC2
+                (enC2 ⟨true, 0, true, false, false, false, false, false, false, 2⟩) (mkH
+ ⟨true, 0, true, false, false, false, false, false, false, 2⟩ (fun _ => hL1) nC nC nC
+                  (fun _ => hPhi2m_od_impl hLod) (fun _ => hPhiD2m_od_impl hLod) (fun _ => hL1_eA_impl hL1) nC
+                  (fun _ => hskA_od_impl hLod) nC (fun _ => hskB_od_impl hLod) bC (fun _ => hremB0) bC
+                  (fun _ => hremA1) (fun h _ => bC h) bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h)
+                  (fun _ => hpS_u) (fun _ => hpS_d) bC bC nC (fun _ _ => hd_m) (fun h _ => bC h) nC
+                  (fun _ _ => hd_m2) (fun h _ => bC h) (fun _ => hSd2) bC (fun _ => hcAna2) bC
+                  (fun h _ => bC h) (fun h _ => bC h) nC (fun _ => hPhi_od_impl hLod) bC bC bC bC
+                  (fun _ _ h => bC h) (fun _ _ _ => hPhiD1) bC (fun _ => hAi0) bC (fun _ => hBi0)
+                  bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                  bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩) (fun h _ => bC h) (fun h _ => bC h) bC (fun _ => hAa0)
+                  bC (fun _ => hBa0)) c2Cert_55 c2Chk_215
+
+/-- Case-2b leaf helper (`lMode = 1`, `uAskIn = True`). -/
+theorem arith_c2_a1_leaf_1_T
+    (L m uA1 cA1 uB1 cB1 uA_in uB_in uA_out cA_out uB_out cB_out d_out d_out_leM strad_fb bothTT remA remB eA_uu
+      eA_uc eA_cu eA_cc eB_uu eB_uc eB_cu eB_cc cA_notA2 cA_0_ff mA_1 uA_fb_u uA_fb_c cA_1 cA_fb_c cA_fb_u
+      uA_sk_ff cB_0_ff mB_1 uB_fb_u uB_fb_c cB_1 cB_fb_c cB_fb_u uB_sk_ff n_out TT_all remA_all remB_all eAa_uu
+      eAa_uc eAa_cu eAa_cc eBa_uu eBa_uc eBa_cu eBa_cc cA_0_ffa mA_all uA_fb_ua uA_fb_ca cA_1_all cA_fb_ca
+      cA_fb_ua uA_sk_ffa cB_0_ffa mB_all uB_fb_ua uB_fb_ca cB_1_all cB_fb_ca cB_fb_ua uB_sk_ffa : Nat)
+    (hL : 1 ≤ L)
+    (hmA : uA1 + cA1 = m) (hmB : uB1 + cB1 = m)
+    (hbA : cA1 + (cA_notA2 + eA_uc + eA_cc) + cA_out + L ≤ m)
+    (hbB : cB1 + ((cB_1 + cB_fb_c + cB_fb_u + cB_0_ff + eB_cu + eB_cc) + eB_uc + eB_cc) + cB_out + L ≤ m)
+    (hk_globA : uA1 + eA_uu + eA_uc + eA_cu + eB_uu + eB_uc + eB_cu + 1 ≤
+      cB1 + ((cB_1 + cB_fb_c + cB_fb_u + cB_0_ff + eB_cu + eB_cc) + eB_uc + eB_cc) + (cA_notA2 + eA_uc + eA_cc) +
+       L)
+    (hk_globB : uB1 + eA_uu + eA_uc + eA_cu + eB_uu + eB_uc + eB_cu + 1 ≤
+      cA1 + (cA_notA2 + eA_uc + eA_cc) + ((cB_1 + cB_fb_c + cB_fb_u + cB_0_ff + eB_cu + eB_cc) + eB_uc + eB_cc) +
+       L)
+    (hrcA_in : uA_in + (cA_notA2 + eA_uc + eA_cc) = bothTT + (uA_sk_ff + cA_0_ff) +
+      2 * (eA_uu + eA_uc + eA_cu + eA_cc) + (eB_uu + eB_uc + eB_cu + eB_cc) + remA)
+    (hrcB_in : uB_in + ((cB_1 + cB_fb_c + cB_fb_u + cB_0_ff + eB_cu + eB_cc) + eB_uc + eB_cc) = bothTT +
+      (uA_sk_ff + cA_0_ff) + (eA_uu + eA_uc + eA_cu + eA_cc) + 2 * (eB_uu + eB_uc + eB_cu + eB_cc) + remB)
+    (hw_tot : n_out + 2 * bothTT + 2 * (uA_sk_ff + cA_0_ff) + 3 * (eA_uu + eA_uc + eA_cu + eA_cc) +
+      3 * (eB_uu + eB_uc + eB_cu + eB_cc) + remA + remB = 3 * m)
+    (hw_gt2m : 1 ≤ 2 * bothTT + 2 * (uA_sk_ff + cA_0_ff) + 3 * (eA_uu + eA_uc + eA_cu + eA_cc) +
+      3 * (eB_uu + eB_uc + eB_cu + eB_cc) + remA + remB)
+    (hep_all : 2 * TT_all + 2 * (uA_sk_ffa + cA_0_ffa) + 3 * (eAa_uu + eAa_uc + eAa_cu + eAa_cc) +
+      3 * (eBa_uu + eBa_uc + eBa_cu + eBa_cc) + remA_all + remB_all = 3 * m)
+    (hrcA_all : uA_in + (cA_notA2 + eA_uc + eA_cc) + uA_out + cA_out = TT_all + (uA_sk_ffa + cA_0_ffa) +
+      2 * (eAa_uu + eAa_uc + eAa_cu + eAa_cc) + (eBa_uu + eBa_uc + eBa_cu + eBa_cc) + remA_all)
+    (hrcB_all : uB_in + ((cB_1 + cB_fb_c + cB_fb_u + cB_0_ff + eB_cu + eB_cc) + eB_uc + eB_cc) + uB_out +
+       cB_out =
+      TT_all + (uA_sk_ffa + cA_0_ffa) + (eAa_uu + eAa_uc + eAa_cu + eAa_cc) +
+      2 * (eBa_uu + eBa_uc + eBa_cu + eBa_cc) + remB_all)
+    (hrab_all : remB_all ≤ remA_all) (hra_all : remA_all ≤ 1)
+    (hmTT : bothTT ≤ TT_all) (hmFF : uA_sk_ff + cA_0_ff ≤ uA_sk_ffa + cA_0_ffa)
+    (hmEA : eA_uu + eA_uc + eA_cu + eA_cc ≤ eAa_uu + eAa_uc + eAa_cu + eAa_cc)
+    (hmEB : eB_uu + eB_uc + eB_cu + eB_cc ≤ eBa_uu + eBa_uc + eBa_cu + eBa_cc)
+    (hd_leM_bd : d_out_leM ≤ d_out)
+    (hA_sk : bothTT + (eB_uu + eB_uc + eB_cu + eB_cc) = mA_1 + uA_fb_u + uA_fb_c + cA_1 + cA_fb_c + cA_fb_u)
+    (hB_sk : bothTT + (eA_uu + eA_uc + eA_cu + eA_cc) = mB_1 + uB_fb_u + uB_fb_c + cB_1 + cB_fb_c + cB_fb_u)
+    (hB_ff : uA_sk_ff + cA_0_ff = uB_sk_ff + cB_0_ff)
+    (huAfbu_1 : uA_fb_u ≤ 1) (huBfbu_1 : uB_fb_u ≤ 1)
+    (hA_fbu_bd : uA_fb_u + cA_fb_u ≤ eA_cu) (hA_fbc_bd : uA_fb_c + cA_fb_c ≤ eA_uc + eA_cc)
+    (hB_fbu_bd : uB_fb_u + cB_fb_u ≤ eB_cu) (hB_fbc_bd : uB_fb_c + cB_fb_c ≤ eB_uc + eB_cc)
+    (huA_in_lb : mA_1 + uA_fb_u + uA_fb_c + uA_sk_ff + 2 * eA_uu + eA_uc + eA_cu ≤ uA_in)
+    (huB_in_lb : mB_1 + uB_fb_u + uB_fb_c + uB_sk_ff + 2 * eB_uu + eB_uc + eB_cu ≤ uB_in)
+    (hAm1 : mA_1 + uA_fb_u + cA_fb_u ≤ cA1) (hBm1 : mB_1 + uB_fb_u + cB_fb_u ≤ cB1)
+    (hA_tail_fbu : uA_fb_ua + cA_fb_ua + eA_cu ≤ uA_fb_u + cA_fb_u + eAa_cu + 1)
+    (hA_tail_fbc : uA_fb_ca + cA_fb_ca + eA_uc + eA_cc ≤ uA_fb_c + cA_fb_c + eAa_uc + eAa_cc + 1)
+    (hB_tail_fbu : uB_fb_ua + cB_fb_ua + eB_cu ≤ uB_fb_u + cB_fb_u + eBa_cu + 1)
+    (hB_tail_fbc : uB_fb_ca + cB_fb_ca + eB_uc + eB_cc ≤ uB_fb_c + cB_fb_c + eBa_uc + eBa_cc + 1)
+    (hAa_sk : TT_all + (eBa_uu + eBa_uc + eBa_cu + eBa_cc) = mA_all + uA_fb_ua + uA_fb_ca + cA_1_all +
+      cA_fb_ca + cA_fb_ua)
+    (hBa_sk : TT_all + (eAa_uu + eAa_uc + eAa_cu + eAa_cc) = mB_all + uB_fb_ua + uB_fb_ca + cB_1_all +
+      cB_fb_ca + cB_fb_ua)
+    (hBa_ff : uA_sk_ffa + cA_0_ffa = uB_sk_ffa + cB_0_ffa)
+    (huAfbu_a : uA_fb_ua ≤ 1) (huBfbu_a : uB_fb_ua ≤ 1)
+    (hAa_fbu_bd : uA_fb_ua + cA_fb_ua ≤ eAa_cu) (hAa_fbc_bd : uA_fb_ca + cA_fb_ca ≤ eAa_uc + eAa_cc)
+    (hBa_fbu_bd : uB_fb_ua + cB_fb_ua ≤ eBa_cu) (hBa_fbc_bd : uB_fb_ca + cB_fb_ca ≤ eBa_uc + eBa_cc)
+    (hAa_c : cA_1_all + cA_fb_ca + cA_fb_ua + cA_0_ffa + eAa_cu + 2 * eAa_cc + eAa_uc ≤
+      (cA_notA2 + eA_uc + eA_cc) + cA_out)
+    (hBa_c : cB_1_all + cB_fb_ca + cB_fb_ua + cB_0_ffa + eBa_cu + 2 * eBa_cc + eBa_uc ≤
+      ((cB_1 + cB_fb_c + cB_fb_u + cB_0_ff + eB_cu + eB_cc) + eB_uc + eB_cc) + cB_out)
+    (hAa_u : mA_all + uA_fb_ua + uA_fb_ca + uA_sk_ffa + 2 * eAa_uu + eAa_uc + eAa_cu ≤ uA_in + uA_out)
+    (hBa_u : mB_all + uB_fb_ua + uB_fb_ca + uB_sk_ffa + 2 * eBa_uu + eBa_uc + eBa_cu ≤ uB_in + uB_out)
+    (hAa_m1 : mA_all + uA_fb_ua + cA_fb_ua ≤ cA1) (hBa_m1 : mB_all + uB_fb_ua + cB_fb_ua ≤ cB1)
+    (m_eA_uu : eA_uu ≤ eAa_uu) (m_eA_uc : eA_uc ≤ eAa_uc) (m_eA_cu : eA_cu ≤ eAa_cu) (m_eA_cc : eA_cc ≤ eAa_cc)
+    (m_eB_uu : eB_uu ≤ eBa_uu) (m_eB_uc : eB_uc ≤ eBa_uc) (m_eB_cu : eB_cu ≤ eBa_cu) (m_eB_cc : eB_cc ≤ eBa_cc)
+    (m_mA_1 : mA_1 ≤ mA_all) (m_uA_fb_u : uA_fb_u ≤ uA_fb_ua) (m_uA_fb_c : uA_fb_c ≤ uA_fb_ca)
+    (m_cA_1 : cA_1 ≤ cA_1_all) (m_cA_fb_c : cA_fb_c ≤ cA_fb_ca) (m_cA_fb_u : cA_fb_u ≤ cA_fb_ua)
+    (m_cA_0_ff : cA_0_ff ≤ cA_0_ffa) (m_uA_sk_ff : uA_sk_ff ≤ uA_sk_ffa)
+    (m_mB_1 : mB_1 ≤ mB_all) (m_uB_fb_u : uB_fb_u ≤ uB_fb_ua) (m_uB_fb_c : uB_fb_c ≤ uB_fb_ca)
+    (m_cB_1 : cB_1 ≤ cB_1_all) (m_cB_fb_c : cB_fb_c ≤ cB_fb_ca) (m_cB_fb_u : cB_fb_u ≤ cB_fb_ua)
+    (m_cB_0_ff : cB_0_ff ≤ cB_0_ffa) (m_uB_sk_ff : uB_sk_ff ≤ uB_sk_ffa)
+    (hPhi2m_ev_impl : L % 2 = 0 → 2 * uB1 + 2 ≤ 2 * cA1 + L ∧ 2 * uA1 + 2 ≤ 2 * cB1 + L)
+    (hPhi2m_od_impl : L % 2 = 1 → 2 * uB1 + 1 ≤ 2 * cA1 + L)
+    (hPhiD2m_od_impl : L % 2 = 1 → 2 * uA1 + 1 ≤ 2 * cB1 + L)
+    (hL1_eA_impl : L = 1 → eA_uu + eA_cu ≤ (cB_1 + cB_fb_c + cB_fb_u + cB_0_ff + eB_cu + eB_cc) + eB_uc + eB_cc)
+    (hskA_ev_impl : L % 2 = 0 → 2 * uA1 + 2 * mA_1 + 2 * uA_fb_u + 2 * uA_fb_c + 2 * eA_uu + 2 ≤ 2 * cB1 +
+       2 * ((cB_1 + cB_fb_c + cB_fb_u + cB_0_ff + eB_cu + eB_cc) + eB_uc + eB_cc) + L)
+    (hskA_od_impl : L % 2 = 1 → 2 * uA1 + 2 * mA_1 + 2 * uA_fb_u + 2 * uA_fb_c + 2 * eA_uu + 1 ≤ 2 * cB1 +
+       2 * ((cB_1 + cB_fb_c + cB_fb_u + cB_0_ff + eB_cu + eB_cc) + eB_uc + eB_cc) + L)
+    (hskB_ev_impl : L % 2 = 0 → 2 * uB1 + 2 * mB_1 + 2 * uB_fb_u + 2 * uB_fb_c + 2 * eB_uu + 2 ≤ 2 * cA1 +
+       2 * (cA_notA2 + eA_uc + eA_cc) + L)
+    (hskB_od_impl : L % 2 = 1 → 2 * uB1 + 2 * mB_1 + 2 * uB_fb_u + 2 * uB_fb_c + 2 * eB_uu + 1 ≤ 2 * cA1 +
+       2 * (cA_notA2 + eA_uc + eA_cc) + L)
+    (hPhi_ev_impl : L % 2 = 0 → 2 * uB1 + 2 * uB_in + 2 ≤ 2 * eB_uu + 2 * eB_uc + 2 * cA1 + 2 * cA_notA2 + L)
+    (hPhi_od_impl : L % 2 = 1 → 2 * uB1 + 2 * uB_in + 1 ≤ 2 * eB_uu + 2 * eB_uc + 2 * cA1 + 2 * cA_notA2 + L)
+    (hremB0 : remB = 0) (hpS_u : uA_out ≤ d_out) (hpS_d : d_out ≤ cA_out)
+    (hSd2 : cA_1_all + uA_fb_ca + cA_fb_ca + d_out ≤ cA_1 + uA_fb_c + cA_fb_c + cA_out + d_out_leM + strad_fb)
+    (hcAna2 : cA_notA2 = (cA_1 + cA_fb_c + cA_fb_u + cA_0_ff + eA_cu + eA_cc))
+    (hremA1 : remA = 1) (hstr1 : strad_fb ≤ 1) (hstre : strad_fb ≤ eA_uc + eA_cc)
+    (hPhiD_o : (2 ≤ L ∧ 2 * uA1 + 2 * uA_in ≤ 2 * eA_uu + 2 * eA_cu + 2 * cB1 + 2 * ((cB_1 + cB_fb_c + cB_fb_u +
+       cB_0_ff + eB_cu + eB_cc) + eB_uc + eB_cc) + L) ∨ (L = 1 ∧ uA1 + uA_in ≤ eA_uu + eA_cu + cB1 + ((cB_1 +
+       cB_fb_c + cB_fb_u + cB_0_ff + eB_cu + eB_cc) + eB_uc + eB_cc)))
+    (hAu_in_impl : 1 ≤ uA_sk_ff + eA_uu + eA_uc + uA_fb_u + uA_fb_c → cA1 ≤ mA_1 + eA_cu)
+    (hBu_in_impl : 1 ≤ uB_sk_ff + eB_uu + eB_uc + uB_fb_u + uB_fb_c → cB1 ≤ mB_1 + eB_cu)
+    (hAu_a_impl : 1 ≤ uA_sk_ffa + eAa_uu + eAa_uc + uA_fb_ua + uA_fb_ca → cA1 ≤ mA_all + eAa_cu)
+    (hBu_a_impl : 1 ≤ uB_sk_ffa + eBa_uu + eBa_uc + uB_fb_ua + uB_fb_ca → cB1 ≤ mB_all + eBa_cu)
+    (heA_fb_gt_impl : m + 1 ≤ uA1 + uA_in → eA_uu + eA_cu + m ≤ uA1 + uA_in + bothTT + (eB_uu + eB_uc + eB_cu +
+       eB_cc) + 1)
+    (hmA_eq_impl : m + 1 ≤ uA1 + uA_in → mA_all = mA_1)
+    (hfbAc_eq_impl : m + 1 ≤ uA1 + uA_in → cA_fb_ua = cA_fb_u)
+    (hfbAu_impl : m + 1 ≤ uA1 + uA_in → uA_fb_ua ≤ uA_fb_u + 1)
+    (heA_fb_le_impl : uA1 + uA_in ≤ m → eA_uu + eA_cu ≤ bothTT + (eB_uu + eB_uc + eB_cu + eB_cc) + 1)
+    (heB_fb_gt_impl : m + 1 ≤ uB1 + uB_in → eB_uu + eB_cu + m ≤ uB1 + uB_in + bothTT + (eA_uu + eA_uc + eA_cu +
+       eA_cc) + 1)
+    (hmB_eq_impl : m + 1 ≤ uB1 + uB_in → mB_all = mB_1)
+    (hfbBc_eq_impl : m + 1 ≤ uB1 + uB_in → cB_fb_ua = cB_fb_u)
+    (hfbBu_impl : m + 1 ≤ uB1 + uB_in → uB_fb_ua ≤ uB_fb_u + 1)
+    (heB_fb_le_impl : uB1 + uB_in ≤ m → eB_uu + eB_cu ≤ bothTT + (eA_uu + eA_uc + eA_cu + eA_cc) + 1)
+    (hd_gt_impl : m + 1 ≤ uA1 + uA_in → d_out_leM = 0)
+    (hd_le_impl : uA1 + uA_in ≤ m → uA1 + uA_in + d_out_leM ≤ m ∧ (d_out_leM = d_out ∨ uA1 + uA_in +
+       d_out_leM = m))
+    (hL2 : 2 ≤ L) (hLev : L % 2 = 0)
+    (hPhiD : 2 * uA1 + 2 * uA_in ≤ 2 * eA_uu + 2 * eA_cu + 2 * cB1 + 2 * ((cB_1 + cB_fb_c + cB_fb_u + cB_0_ff +
+       eB_cu + eB_cc) + eB_uc + eB_cc) + L)
+    (hAi1 : 1 ≤ uA_sk_ff + eA_uu + eA_uc + uA_fb_u + uA_fb_c)
+    : False := by
+  let env := envC2 L m uA1 cA1 uB1 cB1 uA_in uB_in uA_out cA_out uB_out cB_out d_out d_out_leM strad_fb bothTT
+    remA remB eA_uu eA_uc eA_cu eA_cc eB_uu eB_uc eB_cu eB_cc cA_notA2 cA_0_ff mA_1 uA_fb_u uA_fb_c cA_1 cA_fb_c
+    cA_fb_u uA_sk_ff cB_0_ff mB_1 uB_fb_u uB_fb_c cB_1 cB_fb_c cB_fb_u uB_sk_ff n_out TT_all remA_all remB_all
+    eAa_uu eAa_uc eAa_cu eAa_cc eBa_uu eBa_uc eBa_cu eBa_cc cA_0_ffa mA_all uA_fb_ua uA_fb_ca cA_1_all cA_fb_ca
+    cA_fb_ua uA_sk_ffa cB_0_ffa mB_all uB_fb_ua uB_fb_ca cB_1_all cB_fb_ca cB_fb_ua uB_sk_ffa
+  have mkH := mkHenC2 L m uA1 cA1 uB1 cB1 uA_in uB_in uA_out cA_out uB_out cB_out d_out d_out_leM strad_fb bothTT
+    remA remB eA_uu eA_uc eA_cu eA_cc eB_uu eB_uc eB_cu eB_cc cA_notA2 cA_0_ff mA_1 uA_fb_u uA_fb_c cA_1 cA_fb_c
+    cA_fb_u uA_sk_ff cB_0_ff mB_1 uB_fb_u uB_fb_c cB_1 cB_fb_c cB_fb_u uB_sk_ff n_out TT_all remA_all remB_all
+    eAa_uu eAa_uc eAa_cu eAa_cc eBa_uu eBa_uc eBa_cu eBa_cc cA_0_ffa mA_all uA_fb_ua uA_fb_ca cA_1_all cA_fb_ca
+    cA_fb_ua uA_sk_ffa cB_0_ffa mB_all uB_fb_ua uB_fb_ca cB_1_all cB_fb_ca cB_fb_ua uB_sk_ffa hmA hmB hbA hbB
+    hk_globA hk_globB hrcA_in hrcB_in hw_tot hw_gt2m hep_all hrcA_all hrcB_all hrab_all hra_all hmTT hmFF hmEA
+    hmEB hd_leM_bd hA_sk hB_sk hB_ff huAfbu_1 huBfbu_1 hA_fbu_bd hA_fbc_bd hB_fbu_bd hB_fbc_bd huA_in_lb huB_in_lb
+    hAm1 hBm1 hA_tail_fbu hA_tail_fbc hB_tail_fbu hB_tail_fbc hAa_sk hBa_sk hBa_ff huAfbu_a huBfbu_a hAa_fbu_bd
+    hAa_fbc_bd hBa_fbu_bd hBa_fbc_bd hAa_c hBa_c hAa_u hBa_u hAa_m1 hBa_m1 m_eA_uu m_eA_uc m_eA_cu m_eA_cc m_eB_uu
+    m_eB_uc m_eB_cu m_eB_cc m_mA_1 m_uA_fb_u m_uA_fb_c m_cA_1 m_cA_fb_c m_cA_fb_u m_cA_0_ff m_uA_sk_ff m_mB_1
+    m_uB_fb_u m_uB_fb_c m_cB_1 m_cB_fb_c m_cB_fb_u m_cB_0_ff m_uB_sk_ff
+  have hBu_in_d : (1 ≤ uB_sk_ff + eB_uu + eB_uc + uB_fb_u + uB_fb_c) ∨
+      (uB_sk_ff + eB_uu + eB_uc + uB_fb_u + uB_fb_c = 0) :=
+    (Nat.eq_zero_or_pos _).elim Or.inr Or.inl
+  have hAu_a_d : (1 ≤ uA_sk_ffa + eAa_uu + eAa_uc + uA_fb_ua + uA_fb_ca) ∨
+      (uA_sk_ffa + eAa_uu + eAa_uc + uA_fb_ua + uA_fb_ca = 0) :=
+    (Nat.eq_zero_or_pos _).elim Or.inr Or.inl
+  have hBu_a_d : (1 ≤ uB_sk_ffa + eBa_uu + eBa_uc + uB_fb_ua + uB_fb_ca) ∨
+      (uB_sk_ffa + eBa_uu + eBa_uc + uB_fb_ua + uB_fb_ca = 0) :=
+    (Nat.eq_zero_or_pos _).elim Or.inr Or.inl
+  have hAgt_d : (m + 1 ≤ uA1 + uA_in) ∨ (uA1 + uA_in ≤ m) := Nat.lt_or_ge m (uA1 + uA_in)
+  have hBgt_d : (m + 1 ≤ uB1 + uB_in) ∨ (uB1 + uB_in ≤ m) := Nat.lt_or_ge m (uB1 + uB_in)
+  rcases hBu_in_d with hBi1 | hBi0
+  · have hAa1 := c2_mono_sk uA_sk_ff eA_uu eA_uc uA_fb_u uA_fb_c
+      uA_sk_ffa eAa_uu eAa_uc uA_fb_ua uA_fb_ca
+      m_uA_sk_ff m_eA_uu m_eA_uc m_uA_fb_u m_uA_fb_c hAi1
+    have hBa1 := c2_mono_sk uB_sk_ff eB_uu eB_uc uB_fb_u uB_fb_c
+      uB_sk_ffa eBa_uu eBa_uc uB_fb_ua uB_fb_ca
+      m_uB_sk_ff m_eB_uu m_eB_uc m_uB_fb_u m_uB_fb_c hBi1
+    rcases hAgt_d with hAgt | hAle
+    · rcases hBgt_d with hBgt | hBle
+      · have hd0 := hd_gt_impl hAgt
+        exact checkCert_sound env tblC2
+          (enC2 ⟨true, 1, true, true, true, true, true, true, true, 0⟩) (mkH
+ ⟨true, 1, true, true, true, true, true, true, true, 0⟩ nC (fun _ => ⟨hL2, hLev⟩) nC
+            (fun _ => hPhi2m_ev_impl hLev) bC bC nC (fun _ => hskA_ev_impl hLev) bC (fun _ => hskB_ev_impl hLev)
+            bC bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h) bC (fun _ => hstr1) (fun _ _ => hstre)
+            (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC (fun _ => hd0) (fun _ h => bC h)
+            (fun h _ => bC h) nC (fun _ h => nC h) (fun h _ => bC h) (fun _ => hSd2) bC (fun _ => hcAna2) bC
+            (fun h _ => bC h) (fun h _ => bC h) (fun _ => hPhi_ev_impl hLev) bC bC bC bC bC (fun _ _ _ => hPhiD)
+            (fun _ _ h => nC h) (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC (fun _ => ⟨hBi1, hBu_in_impl hBi1⟩) bC
+            (fun _ => ⟨hAgt, heA_fb_gt_impl hAgt, hmA_eq_impl hAgt, hfbAc_eq_impl hAgt⟩) bC
+            (fun _ h => bC h) (fun _ _ => hfbAu_impl hAgt)
+            (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+            (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+            (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_215 c2Chk_216
+      · have hd0 := hd_gt_impl hAgt
+        exact checkCert_sound env tblC2
+          (enC2 ⟨true, 1, true, true, true, true, true, true, false, 0⟩) (mkH
+ ⟨true, 1, true, true, true, true, true, true, false, 0⟩ nC (fun _ => ⟨hL2, hLev⟩) nC
+            (fun _ => hPhi2m_ev_impl hLev) bC bC nC (fun _ => hskA_ev_impl hLev) bC (fun _ => hskB_ev_impl hLev)
+            bC bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h) bC (fun _ => hstr1) (fun _ _ => hstre)
+            (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC (fun _ => hd0) (fun _ h => bC h)
+            (fun h _ => bC h) nC (fun _ h => nC h) (fun h _ => bC h) (fun _ => hSd2) bC (fun _ => hcAna2) bC
+            (fun h _ => bC h) (fun h _ => bC h) (fun _ => hPhi_ev_impl hLev) bC bC bC bC bC (fun _ _ _ => hPhiD)
+            (fun _ _ h => nC h) (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC (fun _ => ⟨hBi1, hBu_in_impl hBi1⟩) bC
+            (fun _ => ⟨hAgt, heA_fb_gt_impl hAgt, hmA_eq_impl hAgt, hfbAc_eq_impl hAgt⟩) bC
+            (fun _ h => bC h) (fun _ _ => hfbAu_impl hAgt) bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩)
+            (fun h _ => bC h) (fun h _ => bC h) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+            (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_214 c2Chk_217
+    · rcases hBgt_d with hBgt | hBle
+      · rcases hd_le_impl hAle with ⟨hd_m, hd_eq | hd_m2⟩
+        · exact checkCert_sound env tblC2
+            (enC2 ⟨true, 1, true, true, true, true, true, false, true, 1⟩) (mkH
+ ⟨true, 1, true, true, true, true, true, false, true, 1⟩ nC (fun _ => ⟨hL2, hLev⟩) nC
+              (fun _ => hPhi2m_ev_impl hLev) bC bC nC (fun _ => hskA_ev_impl hLev) bC (fun _ => hskB_ev_impl hLev)
+              bC bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h) bC (fun _ => hstr1)
+              (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC nC (fun _ _ => hd_m)
+              (fun h _ => bC h) (fun _ => hd_eq) (fun _ h => nC h) (fun h _ => bC h) (fun _ => hSd2) bC
+              (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) (fun _ => hPhi_ev_impl hLev) bC bC bC bC bC
+              (fun _ _ _ => hPhiD) (fun _ _ h => nC h) (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC
+              (fun _ => ⟨hBi1, hBu_in_impl hBi1⟩) bC bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩)
+              (fun h _ => bC h) (fun h _ => bC h)
+              (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+              (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+              (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_212 c2Chk_218
+        · exact checkCert_sound env tblC2
+            (enC2 ⟨true, 1, true, true, true, true, true, false, true, 2⟩) (mkH
+ ⟨true, 1, true, true, true, true, true, false, true, 2⟩ nC (fun _ => ⟨hL2, hLev⟩) nC
+              (fun _ => hPhi2m_ev_impl hLev) bC bC nC (fun _ => hskA_ev_impl hLev) bC (fun _ => hskB_ev_impl hLev)
+              bC bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h) bC (fun _ => hstr1)
+              (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC nC (fun _ _ => hd_m)
+              (fun h _ => bC h) nC (fun _ _ => hd_m2) (fun h _ => bC h) (fun _ => hSd2) bC (fun _ => hcAna2) bC
+              (fun h _ => bC h) (fun h _ => bC h) (fun _ => hPhi_ev_impl hLev) bC bC bC bC bC (fun _ _ _ => hPhiD)
+              (fun _ _ h => nC h) (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC (fun _ => ⟨hBi1, hBu_in_impl hBi1⟩) bC
+              bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩) (fun h _ => bC h) (fun h _ => bC h)
+              (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+              (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+              (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_213 c2Chk_219
+      · rcases hd_le_impl hAle with ⟨hd_m, hd_eq | hd_m2⟩
+        · exact checkCert_sound env tblC2
+            (enC2 ⟨true, 1, true, true, true, true, true, false, false, 1⟩) (mkH
+ ⟨true, 1, true, true, true, true, true, false, false, 1⟩ nC (fun _ => ⟨hL2, hLev⟩) nC
+              (fun _ => hPhi2m_ev_impl hLev) bC bC nC (fun _ => hskA_ev_impl hLev) bC (fun _ => hskB_ev_impl hLev)
+              bC bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h) bC (fun _ => hstr1)
+              (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC nC (fun _ _ => hd_m)
+              (fun h _ => bC h) (fun _ => hd_eq) (fun _ h => nC h) (fun h _ => bC h) (fun _ => hSd2) bC
+              (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) (fun _ => hPhi_ev_impl hLev) bC bC bC bC bC
+              (fun _ _ _ => hPhiD) (fun _ _ h => nC h) (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC
+              (fun _ => ⟨hBi1, hBu_in_impl hBi1⟩) bC bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩)
+              (fun h _ => bC h) (fun h _ => bC h) bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩)
+              (fun h _ => bC h) (fun h _ => bC h) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+              (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_210 c2Chk_220
+        · exact checkCert_sound env tblC2
+            (enC2 ⟨true, 1, true, true, true, true, true, false, false, 2⟩) (mkH
+ ⟨true, 1, true, true, true, true, true, false, false, 2⟩ nC (fun _ => ⟨hL2, hLev⟩) nC
+              (fun _ => hPhi2m_ev_impl hLev) bC bC nC (fun _ => hskA_ev_impl hLev) bC (fun _ => hskB_ev_impl hLev)
+              bC bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h) bC (fun _ => hstr1)
+              (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC nC (fun _ _ => hd_m)
+              (fun h _ => bC h) nC (fun _ _ => hd_m2) (fun h _ => bC h) (fun _ => hSd2) bC (fun _ => hcAna2) bC
+              (fun h _ => bC h) (fun h _ => bC h) (fun _ => hPhi_ev_impl hLev) bC bC bC bC bC (fun _ _ _ => hPhiD)
+              (fun _ _ h => nC h) (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC (fun _ => ⟨hBi1, hBu_in_impl hBi1⟩) bC
+              bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩) (fun h _ => bC h) (fun h _ => bC h)
+              bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩) (fun h _ => bC h) (fun h _ => bC h)
+              (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_211 c2Chk_221
+  · have hAa1 := c2_mono_sk uA_sk_ff eA_uu eA_uc uA_fb_u uA_fb_c
+      uA_sk_ffa eAa_uu eAa_uc uA_fb_ua uA_fb_ca
+      m_uA_sk_ff m_eA_uu m_eA_uc m_uA_fb_u m_uA_fb_c hAi1
+    rcases hBu_a_d with hBa1 | hBa0
+    · rcases hAgt_d with hAgt | hAle
+      · rcases hBgt_d with hBgt | hBle
+        · have hd0 := hd_gt_impl hAgt
+          exact checkCert_sound env tblC2
+            (enC2 ⟨true, 1, true, true, false, true, true, true, true, 0⟩) (mkH
+ ⟨true, 1, true, true, false, true, true, true, true, 0⟩ nC (fun _ => ⟨hL2, hLev⟩) nC
+              (fun _ => hPhi2m_ev_impl hLev) bC bC nC (fun _ => hskA_ev_impl hLev) bC (fun _ => hskB_ev_impl hLev)
+              bC bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h) bC (fun _ => hstr1)
+              (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC (fun _ => hd0)
+              (fun _ h => bC h) (fun h _ => bC h) nC (fun _ h => nC h) (fun h _ => bC h) (fun _ => hSd2) bC
+              (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) (fun _ => hPhi_ev_impl hLev) bC bC bC bC bC
+              (fun _ _ _ => hPhiD) (fun _ _ h => nC h) (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC bC (fun _ => hBi0)
+              (fun _ => ⟨hAgt, heA_fb_gt_impl hAgt, hmA_eq_impl hAgt, hfbAc_eq_impl hAgt⟩) bC
+              (fun _ h => bC h) (fun _ _ => hfbAu_impl hAgt)
+              (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+              (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+              (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_209 c2Chk_222
+        · have hd0 := hd_gt_impl hAgt
+          exact checkCert_sound env tblC2
+            (enC2 ⟨true, 1, true, true, false, true, true, true, false, 0⟩) (mkH
+ ⟨true, 1, true, true, false, true, true, true, false, 0⟩ nC (fun _ => ⟨hL2, hLev⟩) nC
+              (fun _ => hPhi2m_ev_impl hLev) bC bC nC (fun _ => hskA_ev_impl hLev) bC (fun _ => hskB_ev_impl hLev)
+              bC bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h) bC (fun _ => hstr1)
+              (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC (fun _ => hd0)
+              (fun _ h => bC h) (fun h _ => bC h) nC (fun _ h => nC h) (fun h _ => bC h) (fun _ => hSd2) bC
+              (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) (fun _ => hPhi_ev_impl hLev) bC bC bC bC bC
+              (fun _ _ _ => hPhiD) (fun _ _ h => nC h) (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC bC (fun _ => hBi0)
+              (fun _ => ⟨hAgt, heA_fb_gt_impl hAgt, hmA_eq_impl hAgt, hfbAc_eq_impl hAgt⟩) bC
+              (fun _ h => bC h) (fun _ _ => hfbAu_impl hAgt) bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩)
+              (fun h _ => bC h) (fun h _ => bC h) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+              (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_208 c2Chk_223
+      · rcases hBgt_d with hBgt | hBle
+        · rcases hd_le_impl hAle with ⟨hd_m, hd_eq | hd_m2⟩
+          · exact checkCert_sound env tblC2
+              (enC2 ⟨true, 1, true, true, false, true, true, false, true, 1⟩) (mkH
+ ⟨true, 1, true, true, false, true, true, false, true, 1⟩ nC (fun _ => ⟨hL2, hLev⟩) nC
+                (fun _ => hPhi2m_ev_impl hLev) bC bC nC (fun _ => hskA_ev_impl hLev) bC
+                (fun _ => hskB_ev_impl hLev) bC bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                nC (fun _ _ => hd_m) (fun h _ => bC h) (fun _ => hd_eq) (fun _ h => nC h) (fun h _ => bC h)
+                (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h)
+                (fun _ => hPhi_ev_impl hLev) bC bC bC bC bC (fun _ _ _ => hPhiD) (fun _ _ h => nC h)
+                (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC bC (fun _ => hBi0)
+                bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+                (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+                (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_206 c2Chk_224
+          · exact checkCert_sound env tblC2
+              (enC2 ⟨true, 1, true, true, false, true, true, false, true, 2⟩) (mkH
+ ⟨true, 1, true, true, false, true, true, false, true, 2⟩ nC (fun _ => ⟨hL2, hLev⟩) nC
+                (fun _ => hPhi2m_ev_impl hLev) bC bC nC (fun _ => hskA_ev_impl hLev) bC
+                (fun _ => hskB_ev_impl hLev) bC bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                nC (fun _ _ => hd_m) (fun h _ => bC h) nC (fun _ _ => hd_m2) (fun h _ => bC h) (fun _ => hSd2) bC
+                (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) (fun _ => hPhi_ev_impl hLev) bC bC bC bC
+                bC (fun _ _ _ => hPhiD) (fun _ _ h => nC h) (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC
+                bC (fun _ => hBi0) bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+                (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+                (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_207 c2Chk_225
+        · rcases hd_le_impl hAle with ⟨hd_m, hd_eq | hd_m2⟩
+          · exact checkCert_sound env tblC2
+              (enC2 ⟨true, 1, true, true, false, true, true, false, false, 1⟩) (mkH
+ ⟨true, 1, true, true, false, true, true, false, false, 1⟩ nC (fun _ => ⟨hL2, hLev⟩) nC
+                (fun _ => hPhi2m_ev_impl hLev) bC bC nC (fun _ => hskA_ev_impl hLev) bC
+                (fun _ => hskB_ev_impl hLev) bC bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                nC (fun _ _ => hd_m) (fun h _ => bC h) (fun _ => hd_eq) (fun _ h => nC h) (fun h _ => bC h)
+                (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h)
+                (fun _ => hPhi_ev_impl hLev) bC bC bC bC bC (fun _ _ _ => hPhiD) (fun _ _ h => nC h)
+                (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC bC (fun _ => hBi0)
+                bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_204 c2Chk_226
+          · exact checkCert_sound env tblC2
+              (enC2 ⟨true, 1, true, true, false, true, true, false, false, 2⟩) (mkH
+ ⟨true, 1, true, true, false, true, true, false, false, 2⟩ nC (fun _ => ⟨hL2, hLev⟩) nC
+                (fun _ => hPhi2m_ev_impl hLev) bC bC nC (fun _ => hskA_ev_impl hLev) bC
+                (fun _ => hskB_ev_impl hLev) bC bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                nC (fun _ _ => hd_m) (fun h _ => bC h) nC (fun _ _ => hd_m2) (fun h _ => bC h) (fun _ => hSd2) bC
+                (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) (fun _ => hPhi_ev_impl hLev) bC bC bC bC
+                bC (fun _ _ _ => hPhiD) (fun _ _ h => nC h) (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC
+                bC (fun _ => hBi0) bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC (fun _ => ⟨hBa1, hBu_a_impl hBa1⟩) bC) c2Cert_205 c2Chk_227
+    · rcases hAgt_d with hAgt | hAle
+      · rcases hBgt_d with hBgt | hBle
+        · have hd0 := hd_gt_impl hAgt
+          exact checkCert_sound env tblC2
+            (enC2 ⟨true, 1, true, true, false, true, false, true, true, 0⟩) (mkH
+ ⟨true, 1, true, true, false, true, false, true, true, 0⟩ nC (fun _ => ⟨hL2, hLev⟩) nC
+              (fun _ => hPhi2m_ev_impl hLev) bC bC nC (fun _ => hskA_ev_impl hLev) bC (fun _ => hskB_ev_impl hLev)
+              bC bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h) bC (fun _ => hstr1)
+              (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC (fun _ => hd0)
+              (fun _ h => bC h) (fun h _ => bC h) nC (fun _ h => nC h) (fun h _ => bC h) (fun _ => hSd2) bC
+              (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) (fun _ => hPhi_ev_impl hLev) bC bC bC bC bC
+              (fun _ _ _ => hPhiD) (fun _ _ h => nC h) (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC bC (fun _ => hBi0)
+              (fun _ => ⟨hAgt, heA_fb_gt_impl hAgt, hmA_eq_impl hAgt, hfbAc_eq_impl hAgt⟩) bC
+              (fun _ h => bC h) (fun _ _ => hfbAu_impl hAgt)
+              (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+              (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+              bC (fun _ => hBa0)) c2Cert_203 c2Chk_228
+        · have hd0 := hd_gt_impl hAgt
+          exact checkCert_sound env tblC2
+            (enC2 ⟨true, 1, true, true, false, true, false, true, false, 0⟩) (mkH
+ ⟨true, 1, true, true, false, true, false, true, false, 0⟩ nC (fun _ => ⟨hL2, hLev⟩) nC
+              (fun _ => hPhi2m_ev_impl hLev) bC bC nC (fun _ => hskA_ev_impl hLev) bC (fun _ => hskB_ev_impl hLev)
+              bC bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h) bC (fun _ => hstr1)
+              (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC (fun _ => hd0)
+              (fun _ h => bC h) (fun h _ => bC h) nC (fun _ h => nC h) (fun h _ => bC h) (fun _ => hSd2) bC
+              (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) (fun _ => hPhi_ev_impl hLev) bC bC bC bC bC
+              (fun _ _ _ => hPhiD) (fun _ _ h => nC h) (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC bC (fun _ => hBi0)
+              (fun _ => ⟨hAgt, heA_fb_gt_impl hAgt, hmA_eq_impl hAgt, hfbAc_eq_impl hAgt⟩) bC
+              (fun _ h => bC h) (fun _ _ => hfbAu_impl hAgt) bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩)
+              (fun h _ => bC h) (fun h _ => bC h) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC bC (fun _ => hBa0)
+              ) c2Cert_202 c2Chk_229
+      · rcases hBgt_d with hBgt | hBle
+        · rcases hd_le_impl hAle with ⟨hd_m, hd_eq | hd_m2⟩
+          · exact checkCert_sound env tblC2
+              (enC2 ⟨true, 1, true, true, false, true, false, false, true, 1⟩) (mkH
+ ⟨true, 1, true, true, false, true, false, false, true, 1⟩ nC (fun _ => ⟨hL2, hLev⟩) nC
+                (fun _ => hPhi2m_ev_impl hLev) bC bC nC (fun _ => hskA_ev_impl hLev) bC
+                (fun _ => hskB_ev_impl hLev) bC bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                nC (fun _ _ => hd_m) (fun h _ => bC h) (fun _ => hd_eq) (fun _ h => nC h) (fun h _ => bC h)
+                (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h)
+                (fun _ => hPhi_ev_impl hLev) bC bC bC bC bC (fun _ _ _ => hPhiD) (fun _ _ h => nC h)
+                (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC bC (fun _ => hBi0)
+                bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+                (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+                bC (fun _ => hBa0)) c2Cert_200 c2Chk_230
+          · exact checkCert_sound env tblC2
+              (enC2 ⟨true, 1, true, true, false, true, false, false, true, 2⟩) (mkH
+ ⟨true, 1, true, true, false, true, false, false, true, 2⟩ nC (fun _ => ⟨hL2, hLev⟩) nC
+                (fun _ => hPhi2m_ev_impl hLev) bC bC nC (fun _ => hskA_ev_impl hLev) bC
+                (fun _ => hskB_ev_impl hLev) bC bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                nC (fun _ _ => hd_m) (fun h _ => bC h) nC (fun _ _ => hd_m2) (fun h _ => bC h) (fun _ => hSd2) bC
+                (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) (fun _ => hPhi_ev_impl hLev) bC bC bC bC
+                bC (fun _ _ _ => hPhiD) (fun _ _ h => nC h) (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC
+                bC (fun _ => hBi0) bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                (fun _ => ⟨hBgt, heB_fb_gt_impl hBgt, hmB_eq_impl hBgt, hfbBc_eq_impl hBgt⟩) bC
+                (fun _ h => bC h) (fun _ _ => hfbBu_impl hBgt) (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC
+                bC (fun _ => hBa0)) c2Cert_201 c2Chk_231
+        · rcases hd_le_impl hAle with ⟨hd_m, hd_eq | hd_m2⟩
+          · exact checkCert_sound env tblC2
+              (enC2 ⟨true, 1, true, true, false, true, false, false, false, 1⟩) (mkH
+ ⟨true, 1, true, true, false, true, false, false, false, 1⟩ nC (fun _ => ⟨hL2, hLev⟩) nC
+                (fun _ => hPhi2m_ev_impl hLev) bC bC nC (fun _ => hskA_ev_impl hLev) bC
+                (fun _ => hskB_ev_impl hLev) bC bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                nC (fun _ _ => hd_m) (fun h _ => bC h) (fun _ => hd_eq) (fun _ h => nC h) (fun h _ => bC h)
+                (fun _ => hSd2) bC (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h)
+                (fun _ => hPhi_ev_impl hLev) bC bC bC bC bC (fun _ _ _ => hPhiD) (fun _ _ h => nC h)
+                (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC bC (fun _ => hBi0)
+                bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC bC (fun _ => hBa0)) c2Cert_198 c2Chk_232
+          · exact checkCert_sound env tblC2
+              (enC2 ⟨true, 1, true, true, false, true, false, false, false, 2⟩) (mkH
+ ⟨true, 1, true, true, false, true, false, false, false, 2⟩ nC (fun _ => ⟨hL2, hLev⟩) nC
+                (fun _ => hPhi2m_ev_impl hLev) bC bC nC (fun _ => hskA_ev_impl hLev) bC
+                (fun _ => hskB_ev_impl hLev) bC bC (fun _ => hremB0) bC (fun _ => hremA1) (fun h _ => bC h)
+                bC (fun _ => hstr1) (fun _ _ => hstre) (fun h _ => bC h) (fun _ => hpS_u) (fun _ => hpS_d) bC bC
+                nC (fun _ _ => hd_m) (fun h _ => bC h) nC (fun _ _ => hd_m2) (fun h _ => bC h) (fun _ => hSd2) bC
+                (fun _ => hcAna2) bC (fun h _ => bC h) (fun h _ => bC h) (fun _ => hPhi_ev_impl hLev) bC bC bC bC
+                bC (fun _ _ _ => hPhiD) (fun _ _ h => nC h) (fun _ => ⟨hAi1, hAu_in_impl hAi1⟩) bC
+                bC (fun _ => hBi0) bC (fun _ => ⟨hAle, heA_fb_le_impl hAle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                bC (fun _ => ⟨hBle, heB_fb_le_impl hBle⟩) (fun h _ => bC h) (fun h _ => bC h)
+                (fun _ => ⟨hAa1, hAu_a_impl hAa1⟩) bC bC (fun _ => hBa0)) c2Cert_199 c2Chk_233
+
+
+end PNP.BEGY19RepairedNextFarkasCase2A1a
