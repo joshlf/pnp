@@ -2293,6 +2293,10 @@ import PNP.HL25SmallBiasBarrierBase
 import PNP.HL94BoundedTTDisjConjCollapseCore
 import PNP.HL94SparseCensusAndTreePruningCore
 import PNP.HL94UnifiedCollapseAndSharpnessTheorem
+import PNP.HLY19AbelianChangAndFourierCore
+import PNP.HLY19ModularLinearSketchAtlas
+import PNP.HLY19ModularTurnstileSketchCore
+import PNP.HLY19ThreePlayerAndApproxSketchTheorem
 import PNP.HM85AlgebraicLawsAndDistinguishabilityTheorem
 import PNP.HM85LTSAndBisimulationCore
 import PNP.HM85ModalLogicAndHennessyMilnerCore
@@ -2653,6 +2657,11 @@ import PNP.KPSY23MultiPassMaxCutAndDichotomyTheorem
 import PNP.KPT05WireLinearAC0LowerBoundCore
 import PNP.KPTStudentTeacherAndT12PLS
 import PNP.KPTStudentTeacherCore
+import PNP.KPW21CleanProtocolDisjointnessCore
+import PNP.KPW21LRAAndTurnstileBoundsTheorem
+import PNP.KPW21MostlyDisjDirectSumCore
+import PNP.KPW21MostlyDisjStreamingAtlas
+import PNP.KPW21StreamingLowerBoundsCore
 import PNP.KR65PrimeDecompositionTheorem
 import PNP.KR65TransformationSemigroupCore
 import PNP.KR65ZeigerHolonomyDecompCore
@@ -2932,6 +2941,10 @@ import PNP.LY90FineTimeReducibilityCore
 import PNP.LY90PhaseDiagonalizerCore
 import PNP.LY90SharpnessAndWitnessTheorem
 import PNP.LY90UnconditionalESpeedupCore
+import PNP.LZ17AlternatingBlockSensTheorem
+import PNP.LZ17AlternatingComplexityAtlas
+import PNP.LZ17AlternatingDegreeAndSensCore
+import PNP.LZ17LogRankXORAndANDTheorem
 import PNP.LZ23BoundedPolyFractionalCertAtlas
 import PNP.LZ23FractionalCertificateIntegralityCore
 import PNP.LZ23SmoothCoverAndBlockMarkovCore
