@@ -80,6 +80,10 @@ import PNP.ACDM18ScaledHadamardRyserCore
 import PNP.ACDM18UniformBMAndBarrierBridge
 import PNP.ACDM18UniformBMWordArithCore
 import PNP.ACGS88NoisyRSABitInversionCore
+import PNP.ACHS24HalfplaneDiscrepancyTheorem
+import PNP.ACHS24HalfplaneHardDistCore
+import PNP.ACHS24SignRankDiscrepancyAtlas
+import PNP.ACHS24ZpConvFourierCore
 import PNP.ACN08KwikClusterAndTriangleLPGapCore
 import PNP.AD94ClockRegionEquivalenceCore
 import PNP.AD94RegionEmptinessAndComplementTheorem
@@ -1202,6 +1206,10 @@ import PNP.CL22ComparatorSharpSATCore
 import PNP.CL22ComparatorShrinkageAtlas
 import PNP.CL22NechiporukAvgCaseCore
 import PNP.CL22PseudorandomWireShrinkageTheorem
+import PNP.CL23AvgCondMinEntropyAndEdgeROCore
+import PNP.CL23KakeyaRegROLBPHSGCore
+import PNP.CL23LinearBPRankKakeyaAtlas
+import PNP.CL23SumsetROLBPLowerBoundTheorem
 import PNP.CLLM12MarkovChernoffAtlas
 import PNP.CLLM12MarkovReversibilizationCore
 import PNP.CLLM12MixingTimeChernoffTheorem
@@ -1212,6 +1220,10 @@ import PNP.CLORS23IOPolyPseudodeterministicPrimesTheorem
 import PNP.CLSEqualsPPADInterPLSTheorem
 import PNP.CLSIMM2LowerBoundsAndSeparation
 import PNP.CLSIMM2MultilinearFormulaLB
+import PNP.CM14AlonNogaAndLovaszShifts
+import PNP.CM14Depth3IMMNWLowerBound
+import PNP.CM14FiniteFieldDepth3Atlas
+import PNP.CM14FiniteFieldShiftPDCore
 import PNP.CM81LookingBackDiagonalizationCore
 import PNP.CM81MachineAndRedModelCore
 import PNP.CM81SharpnessAndWitnessTheorem
@@ -2129,6 +2141,10 @@ import PNP.GM21HardSideAndLeafLemmaCore
 import PNP.GM21MajorityCompositionAtlas
 import PNP.GM21MultileafAndSimulationCore
 import PNP.GM21PromiseAbortMinimaxCore
+import PNP.GMRSWDiscrepancyLBandAtlas
+import PNP.GMRSWDistributedEstimationCore
+import PNP.GMRSWDivergenceAndCBDDecomp
+import PNP.GMRSWOneWayAndGeneralCommUB
 import PNP.GMRTV12IteratedRestrictionPRGCore
 import PNP.GMRTV12PseudorandomRestrictCore
 import PNP.GMRTV12ROCNFFoolingTheorem
@@ -2954,6 +2970,10 @@ import PNP.LMSPathwidthSETHReductionCore
 import PNP.LMSS01PeelingDensityEvolutionCore
 import PNP.LN17KColoringReductionFromXORCSP
 import PNP.LNW14LinearSketchCollapseCore
+import PNP.LPPPYZ24NonAdaptiveCellProbeLBCore
+import PNP.LPPPYZ24NonAdaptiveDictAndHashCore
+import PNP.LPPPYZ24NonAdaptiveDictHashAtlas
+import PNP.LPPPYZ24NonContractiveExpanderCore
 import PNP.LPV22CoinAndPermPRGTheorem
 import PNP.LPV22RegularROBPFirstLevelCore
 import PNP.LPV22UnboundedWidthFourierCore
@@ -3653,6 +3673,11 @@ import PNP.PRGProofComplexityABSRWAtlas
 import PNP.PRSTExpanderSwitchingLemmaCore
 import PNP.PRSTPolylogFregeTseitinLB
 import PNP.PRSimulatesInER
+import PNP.PRW24ExactMaxCutTreeDimCore
+import PNP.PRW24HypercubeNetDualCutCore
+import PNP.PRW24MaxCutPhaseTransitionTheorem
+import PNP.PRW24MaxCutQueryAtlas
+import PNP.PRW24SubHalfMaxCutBoundsCore
 import PNP.PRWithoutNewVarsEquiv
 import PNP.PSPACEAverageCaseTrevisanVadhan07Atlas
 import PNP.PSPACEThreeBitBottleneckCF91Atlas
@@ -4392,6 +4417,10 @@ import PNP.SS12PolyTimeBlackboxPITAndSharpnessTheorem
 import PNP.SS12RankPreservingMapAndInductionCore
 import PNP.SS82BidirectionalMacroAndKP18UniversalityCore
 import PNP.SSADominanceCytron91Atlas
+import PNP.SSWX19BooleanEnergyCore
+import PNP.SSWX19CircuitEnergyLowerBound
+import PNP.SSWX19DecisionTreeEnergyUB
+import PNP.SSWX19EnergyTightnessAtlas
 import PNP.ST17LaminarBlossomIsolationCore
 import PNP.STConnMonotoneDepthLowerBound
 import PNP.STConnMonotoneKWGameCore
