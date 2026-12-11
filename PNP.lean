@@ -1073,6 +1073,9 @@ import PNP.CDM13TamenessAndUnboundedInputCore
 import PNP.CDM13TensorContractionCore
 import PNP.CDM13VPCaptureCore
 import PNP.CDM13VectorDichotomyCore
+import PNP.CDM23BoundarySearchAndGeneralizedDTCore
+import PNP.CDM23MultiOutputQueryCubicTheorem
+import PNP.CDM23PolarizedHypercubeColoringTheorem
 import PNP.CEGARModelCheckCGJLV00Atlas
 import PNP.CEIDegreeBoundedGroebnerAlg
 import PNP.CEIResWidthToPCDegreeAndAutom
@@ -1807,6 +1810,12 @@ import PNP.FGT22InnerProductExtremalTwoCNFTheorem
 import PNP.FGT22TwoCNFProjectionCore
 import PNP.FGT22UniversalityZykovCore
 import PNP.FHL16SeparationAndKSemCP
+import PNP.FJM14RwWoSpacePassLBTheorem
+import PNP.FJM14TwoStreamInfoLowerBoundsCore
+import PNP.FJM14TwoStreamMergeAndQuickSortTheorem
+import PNP.FJM14TwoStreamSpacePassLBsTheorem
+import PNP.FJM14UnidirectionalIOStreamingAtlas
+import PNP.FJM14UnidirectionalReversalHierarchyCore
 import PNP.FK09ExactLearningToExpNPTheorem
 import PNP.FK09LearningModelsCore
 import PNP.FK09PACLearningAndNaturalProofsCore
@@ -2279,6 +2288,12 @@ import PNP.HR15Depth2AndFormulaLBTheorem
 import PNP.HR15MediumFanInAtlas
 import PNP.HR15MediumFanInCore
 import PNP.HR15MediumFanInNOFTheorem
+import PNP.HR23ComplexityGameCore
+import PNP.HR23CyclicPrimeCore
+import PNP.HR23CyclicPrimePowerTheorem
+import PNP.HR23NonAbelianSimpleCore
+import PNP.HR23SymFormulaCore
+import PNP.HR23SymmetricWordFormulaAtlas
 import PNP.HRST17AverageCaseDepthHierarchyTheorem
 import PNP.HRST17ProjectionSwitchingCore
 import PNP.HRST17SipserFunctionCore
@@ -3788,6 +3803,7 @@ import PNP.PropositionalRamseyCore
 import PNP.ProppWilsonMonotoneCFTPCore
 import PNP.PseudoBooleanCPCompilerCore
 import PNP.PseudoBooleanDominanceCore
+import PNP.PseudodetSearchCubicAndGeneralizedDTAtlas
 import PNP.PseudodeterministicSubexpOS17Atlas
 import PNP.PseudorandomLiftingCKLM19Atlas
 import PNP.PseudorandomRestrictionsGMRTV12Atlas
@@ -4615,6 +4631,10 @@ import PNP.TV07MultilinearArithmetizationAndDSRCore
 import PNP.TV07RandomSelfCorrectionAndBootstrapCore
 import PNP.TV07WorstToAverageAndSharpnessTheorem
 import PNP.TW14GST19BoundedGenusULTheorem
+import PNP.TW23CuttingPlanesWidthWLAtlas
+import PNP.TW23GraphIsoCPFormulasCore
+import PNP.TW23PebbleGameCPUpperCore
+import PNP.TW23WLProtectionAndCFICPLowerTheorem
 import PNP.TW68RankedTreeAutomataCore
 import PNP.TW68TreeDecisionAndWS2STheorem
 import PNP.TW68TreeMyhillNerodeAndPumpingCore
