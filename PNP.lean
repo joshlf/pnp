@@ -377,6 +377,7 @@ import PNP.Atserias06BlackBoxSATRefuterCore
 import PNP.AtseriasBonetWeakAutomEquivalence
 import PNP.AtseriasDalmauWidthDuality
 import PNP.AtseriasEvenCoverAnd3XORCore
+import PNP.AtseriasF2GaussianCore
 import PNP.AtseriasHakoniemiSizeDegree
 import PNP.AtseriasHighDensityRandom3SATCore
 import PNP.AtseriasManevaCFISheraliAdamsLowerBound
@@ -385,6 +386,8 @@ import PNP.AtseriasOchremiakCSPLowerBounds
 import PNP.AtseriasOchremiakCSPReductionCore
 import PNP.AtseriasOchremiakProofSimulations
 import PNP.AtseriasPolynomialRefutationThreshold
+import PNP.AtseriasPrimeFieldGaussianTheorem
+import PNP.AtseriasPrimeFieldLemmasCore
 import PNP.AutarkyAndDeficiencyResolutionAtlas
 import PNP.AutarkyAndLeanKernelCore
 import PNP.AverageCaseColouringPCAndNSAtlas
@@ -1738,6 +1741,9 @@ import PNP.DynamicExpanderPruningAndMSFAtlas
 import PNP.DynamicLogicFischerLadner79Atlas
 import PNP.DynamicMatchingVertexCoverAndEDCSAtlas
 import PNP.DynamicMatrixInverseAndDETCore
+import PNP.DynamicSemiAlgGHP02Core
+import PNP.DynamicSemiAlgPrimeAtlas
+import PNP.DynamicSemiAlgProofCore
 import PNP.DynamicSpeedScalingAndEnergyDelayAtlas
 import PNP.DynamicalSatisfiabilityResKSpace
 import PNP.ECPPGoldwasserKilianDownrunCore
@@ -2681,6 +2687,13 @@ import PNP.KOS19EdgeFrontierBase
 import PNP.KOS19EdgeFrontierQuotientCore
 import PNP.KOS19MultilinearDepthReductionAtlas
 import PNP.KOS19RightHeavyMultiKicBalanceCore
+import PNP.KP17ConstantDepthMajorityAtlas
+import PNP.KP17DepthThreeRandomAndUBCore
+import PNP.KP17DepthThreeWalkTheorem
+import PNP.KP17DepthTwoMajorityBoundsCore
+import PNP.KP17DepthTwoRandomizedBoundsCore
+import PNP.KP17HypergeometricBoundsCore
+import PNP.KP17MajorityFormulaPrelimsCore
 import PNP.KP18StringAttractorNPCompleteAndAccessTheorem
 import PNP.KP20DAGProtocolAndHypothesisCore
 import PNP.KP20ExplicitMaj3AndThresholdTheorem
@@ -4160,6 +4173,10 @@ import PNP.RazborovSymmetricAndArbitraryBarrier
 import PNP.RazborovUnprovabilityBarrier
 import PNP.RazborovUnprovabilityCore
 import PNP.RazborovWigdersonDepth3ThresholdLB
+import PNP.Razgon25ImbalancedDNNFAtlas
+import PNP.Razgon25ImbalancedDNNFLowerBoundTheorem
+import PNP.Razgon25MainstreamDNNFCore
+import PNP.Razgon25TargetTripleCore
 import PNP.ReadKOABPLowerBoundsAndPITAtlas
 import PNP.ReadOnceNBPProofCore
 import PNP.ReadOncePITShpilkaVolkovich15Atlas
