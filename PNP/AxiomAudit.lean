@@ -609,6 +609,9 @@ import PNP.BH95LowDensityAndLogAdviceCore
 import PNP.BH95SharpnessAndWitnessTheorem
 import PNP.BH95SuperSparseCollapseCore
 import PNP.BHHILR21GrammarApproxLowerBoundCore
+import PNP.BHHKK18BiasCorrelationTensorAtlas
+import PNP.BHHKK18SubspaceTensorProbCore
+import PNP.BHHKK18TensorRankBiasTheorem
 import PNP.BHJ08SeriesParallelRegWRTIVariableExtCore
 import PNP.BHKK07CDLMNOPSW16SubsetSETHCore
 import PNP.BHKKMPPlantedCliqueGraphMatrixSoSCore
@@ -1215,6 +1218,11 @@ import PNP.CILM18SimpleMonotoneAlignmentCore
 import PNP.CJZ18GeneralizedFlatteningMultiplicativity
 import PNP.CJZ18TensorDegenerationAndDeborderingCore
 import PNP.CJZ18TensorRankNonMultiplicativity
+import PNP.CK14B2AffineCorrTheorem
+import PNP.CK14DTAndParityCorrTheorem
+import PNP.CK14GateElimShrinkCore
+import PNP.CK14GateElimSubstCore
+import PNP.CK14SharpSATCountTheorem
 import PNP.CK96BooleanHierarchyOverPHCore
 import PNP.CK96HardEasySequenceCollapseCore
 import PNP.CK96PHToBHSigma2AndSharpnessTheorem
@@ -2724,6 +2732,10 @@ import PNP.KMPS25CollapsingCatalyticClassesTheorem
 import PNP.KMR89IsomorphismFailureTheoremCore
 import PNP.KMR89RandomOracleAndScramblerCore
 import PNP.KMR89SharpnessAndWitnessTheorem
+import PNP.KMS13HomogDepth3AndIMMLB
+import PNP.KMS13MaxRankLowerBoundAtlas
+import PNP.KMS13MaxRankMatrixCore
+import PNP.KMS13NonHomProductDimAndABPLB
 import PNP.KMSTLagrangeanAndMinExcessCore
 import PNP.KMixedStronglyTwoDepCore
 import PNP.KNP23SubstringComplexityDeltaCore
@@ -4357,6 +4369,9 @@ import PNP.Rogers58IsomorphismTheorem
 import PNP.Rogers58PaddingAndTranslationCore
 import PNP.RoommatesKidneyPhaseTransitionAtlas
 import PNP.RootOfRankCommunicationAtlas
+import PNP.Ros18LinearSubspaceStretchCore
+import PNP.Ros18SubspaceAC0FormulaAtlas
+import PNP.Ros18SubspaceInvariantFormulaTheorem
 import PNP.Rossman19CanonicalTreeUnpackCore
 import PNP.Rossman19CriticalityCore
 import PNP.Rossman19CriticalityDTSizeCore
