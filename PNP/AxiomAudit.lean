@@ -754,6 +754,10 @@ import PNP.BSVDeterministicSparseFactoring
 import PNP.BSVNewtonPolytopeFactorSparsityCore
 import PNP.BSWWidthBoundedResAutomator
 import PNP.BSWWidthSizeAndExpanderRes
+import PNP.BT13Depth2CircuitApproxAtlas
+import PNP.BT13EntropyRandomAndParityDNFBounds
+import PNP.BT13HammingCoverUnatePTFCore
+import PNP.BT13SpecialSubcubeDNFApproxCore
 import PNP.BT88AperiodicMonoidAC0Equiv
 import PNP.BT88HankelLocatorCore
 import PNP.BT88MonoidProgramCore
@@ -1149,6 +1153,10 @@ import PNP.CDM13VectorDichotomyCore
 import PNP.CDM23BoundarySearchAndGeneralizedDTCore
 import PNP.CDM23MultiOutputQueryCubicTheorem
 import PNP.CDM23PolarizedHypercubeColoringTheorem
+import PNP.CDMRS22ANDDecisionTreeSimulationTheorem
+import PNP.CDMRS22BlockNumberAndSubcubeCoverCore
+import PNP.CDMRS22DecisionTreeSizeSimulationTheorem
+import PNP.CDMRS22SpreadSensitivityLowerBoundsAtlas
 import PNP.CEGARModelCheckCGJLV00Atlas
 import PNP.CEIDegreeBoundedGroebnerAlg
 import PNP.CEIResWidthToPCDegreeAndAutom
@@ -1496,6 +1504,8 @@ import PNP.CombinatorialAndLinearBanditLowerCore
 import PNP.CombinatorialAuctionBarriersAndPoAAtlas
 import PNP.CombinatorialSparseRecoveryAtlas
 import PNP.CommComplexityClassesBFS86Atlas
+import PNP.CommROABPFiniteDiffOperatorCore
+import PNP.CommSetMultilinABPDerivCore
 import PNP.CommunicatingProcessesHoare78Atlas
 import PNP.CommunicationComplexityClassesCore
 import PNP.CommunicationLandscapeGPWAtlas
@@ -1729,6 +1739,7 @@ import PNP.Dershowitz82KruskalAndSimplCore
 import PNP.Dershowitz82RPOTerminationTheorem
 import PNP.Dershowitz82TermOrderCore
 import PNP.DescriptiveComplexityImmerman87Atlas
+import PNP.DetMinorCommROABPExplicit
 import PNP.DeterminantIdentitiesProofAtlas
 import PNP.DeterministicLiftingAndPartitionAtlas
 import PNP.DeterministicQueryLiftingCore
@@ -3748,6 +3759,11 @@ import PNP.PRW24MaxCutPhaseTransitionTheorem
 import PNP.PRW24MaxCutQueryAtlas
 import PNP.PRW24SubHalfMaxCutBoundsCore
 import PNP.PRWithoutNewVarsEquiv
+import PNP.PS17BeyondLogDisjCore
+import PNP.PS17BeyondLogDisjTheorem
+import PNP.PS17BeyondLogNOFAtlas
+import PNP.PS17CylinderAndGIPCore
+import PNP.PS17Mod3EisensteinTheorem
 import PNP.PSPACEAverageCaseTrevisanVadhan07Atlas
 import PNP.PSPACEThreeBitBottleneckCF91Atlas
 import PNP.PSW25CatalyticCommAndF2RankCore
@@ -3826,6 +3842,7 @@ import PNP.ParityOracleBarrierBBF98Atlas
 import PNP.ParityPowerCaiHemachandra90Atlas
 import PNP.ParksMcClellanEquirippleFIRTheorem
 import PNP.PartialBiImmunityHPV08Atlas
+import PNP.PartialDerivCommROABPAtlas
 import PNP.PartialDerivMatrixRankBounds
 import PNP.PartialDerivativeDepth3BarrierAtlas
 import PNP.PartialDerivativeLBArithNW97Atlas
