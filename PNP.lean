@@ -467,6 +467,13 @@ import PNP.BCMPMulticlassInsensitivityCore
 import PNP.BCMS16QBFCPHierarchySeparations
 import PNP.BCMS16QBFCPMonotoneInterpolation
 import PNP.BCMS16QBFExtendedCPForallRed
+import PNP.BCMS17CliqueCoCliqueAndStrategyInterp
+import PNP.BCMS17ClockedExtractors
+import PNP.BCMS17ClockedVerifierCore
+import PNP.BCMS17IRMCalcInterpolationAndDuality
+import PNP.BCMS17LQUPlusAndSubsumptionCore
+import PNP.BCMS17QBFInterpolationAtlas
+import PNP.BCMS17QBFResFeasibleInterpolation
 import PNP.BCO93DiffHierarchyOverPHCore
 import PNP.BCO93HardStringInductionCore
 import PNP.BCO93RelativizedCollapseAndSharpnessTheorem
@@ -685,6 +692,10 @@ import PNP.BKZFlatAC0ModPFregeCollapse
 import PNP.BKZModularApproximateCountingCore
 import PNP.BKZModularCountingAxiomsCore
 import PNP.BKZTodaCollapseBoundedArith
+import PNP.BL13CarletFengAndAC0ParityLBTheorem
+import PNP.BL13ExactNegModQImmunityTheorem
+import PNP.BL13ModQIdealImmunityCore
+import PNP.BL13OneSidedModDegreeAtlas
 import PNP.BL69ChurchSynthesisAndSharpnessTheorem
 import PNP.BL69InfiniteGameArenaCore
 import PNP.BL69ParityAndMullerDeterminacyCore
@@ -2146,6 +2157,10 @@ import PNP.GGKSResolutionLifting
 import PNP.GGKT05IncompressiblePermutationCore
 import PNP.GGKT05PRGAndCommitmentQueryLBCore
 import PNP.GGR13PseudodeterministicQueryAndClassCore
+import PNP.GGS23MarkovCycleDecompositionCore
+import PNP.GGS23NegativeBinomialCoverCore
+import PNP.GGS23PeriodicFourierCancelCore
+import PNP.GGS23PseudodetApproxCountAtlas
 import PNP.GHISLowerHammingSignRankCore
 import PNP.GHR25BlockyCoverNDEqAndHDkTheorem
 import PNP.GHR25EqualityOracleSeparationAtlas
@@ -2194,6 +2209,10 @@ import PNP.GKPV12HigherDepthRangeDetectors
 import PNP.GKPV12XORCircuitAndChernoffCore
 import PNP.GKRSMonotoneCircuitFromTFNP
 import PNP.GKRSTFNPBlackBoxAndMonotoneSeps
+import PNP.GKV12BlockSymmetricCorrelationAtlas
+import PNP.GKV12BlockVsSymmetricTheorem
+import PNP.GKV12SpectralCorrelationCore
+import PNP.GKV12SwitchSymmetricAndSearch
 import PNP.GKW21B2CircuitRewiringCore
 import PNP.GKW21CircuitDepthReductionAtlas
 import PNP.GKW21LinearCircuitRigidityCore
@@ -2240,6 +2259,9 @@ import PNP.GPWRandomizedSeparationsAndBounds
 import PNP.GR00BenOrSharpnessAndWitnessTheorem
 import PNP.GR00Depth3RankSupportAndDegreeCore
 import PNP.GR00SmolenskyTailAndExponentialLBCore
+import PNP.GR14LogspacePRGAndBNS92Atlas
+import PNP.GR14SpacePRGSeedSqTheorem
+import PNP.GR14UnicastAndComposedExtractorCore
 import PNP.GR20ComparatorCircuitLowerBoundsCore
 import PNP.GR20NechiporukLowerBoundsAndModelsCore
 import PNP.GR62CFGLeastFixedPointCore
@@ -4194,6 +4216,10 @@ import PNP.RW92DisjointnessToMatchingRedCore
 import PNP.RW92LinearMatchingDepthLBTheorem
 import PNP.RW92MatchingKWGameCore
 import PNP.RWZDemiBitsAvoidAndAPC1Core
+import PNP.RZ21FarkasAmortizedDualityTheorem
+import PNP.RZ21OrbitCatalyticSwapBPTheorem
+import PNP.RZ21SemigroupPreorderDualityCore
+import PNP.RZ21SubmodularFormalMeasuresAtlas
 import PNP.Rabin63IsolatedCutPointCore
 import PNP.Rabin63NonRegularAndStabilityTheorem
 import PNP.Rabin63ProbAutomataCore
@@ -4522,6 +4548,10 @@ import PNP.SSWX19BooleanEnergyCore
 import PNP.SSWX19CircuitEnergyLowerBound
 import PNP.SSWX19DecisionTreeEnergyUB
 import PNP.SSWX19EnergyTightnessAtlas
+import PNP.ST13DiscreteGridIsoperimetricCore
+import PNP.ST13ExistsEqualRoundElimCore
+import PNP.ST13ExistsEqualRoundElimLBTheorem
+import PNP.ST13SparseDisjointnessProtocolCore
 import PNP.ST17LaminarBlossomIsolationCore
 import PNP.STConnMonotoneDepthLowerBound
 import PNP.STConnMonotoneKWGameCore
@@ -4744,6 +4774,7 @@ import PNP.SparseAndBoundedDepthFactoringAtlas
 import PNP.SparseCompleteSetsFortune79Atlas
 import PNP.SparseConjTallyBHL95Atlas
 import PNP.SparseCountingHardnessOL93Atlas
+import PNP.SparseDisjAndExistsEqualAtlas
 import PNP.SparseExpanderClosureAndFilterCore
 import PNP.SparseGraphFPHPAndPMResolutionTheorem
 import PNP.SparseIdentityTestingKS01Atlas
