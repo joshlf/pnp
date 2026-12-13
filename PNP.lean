@@ -5548,6 +5548,58 @@ import PNP.KK16FiniteMartonDiameterCore
 import PNP.KK16OneSidedSMPLowerBoundTheorem
 import PNP.KK16OneSidedSMPAtlas
 
+import PNP.RT22CommAlgebraBezoutCore
+import PNP.RT22DualPolyAndDiagROABPTheorem
+import PNP.RT22CommROABPDiagAtlas
+import PNP.WeaklyLinearResolutionCore
+import PNP.WeaklyLinearExpWidthCore
+import PNP.WeaklyLinearResolutionTreeLB
+import PNP.WeaklyLinearRefutationFamilies
+import PNP.DecDNNFToOneNBPCore
+import PNP.DecDNNFToOneNBPCompression
+import PNP.DecDNNFToOneNBPTheorem
+import PNP.DecDNNFToOneNBPLowerBound
+import PNP.Yin16RichnessAndClaim34Core
+import PNP.Yin16FiniteMartonHarperCore
+import PNP.Yin16CellProbeRichnessTheorem
+import PNP.Yin16CellProbeLevelsAtlas
+import PNP.Goldberg15WireGridCore
+import PNP.Goldberg15QBFWidgetReductionTheorem
+import PNP.Goldberg15SpernerPathFollowTheorem
+import PNP.Goldberg15BrouwerPSPACEAtlas
+import PNP.Ross15PartitionRestrictionCore
+import PNP.Ross15BoundedDepthSwitchingCore
+import PNP.Ross15ParityCorrelationTheorem
+import PNP.Ross15BoundedDepthFormulaAtlas
+import PNP.BoundedSlackRankAndProtocolCore
+import PNP.BoundedSlackGaussianRoundingCore
+import PNP.BoundedSlackExtensionTheorem
+import PNP.PolytopeBoundedSlackEFAtlas
+import PNP.DOS14TaylorShiftKernelCore
+import PNP.DOS14ShiftEquivReductionCore
+import PNP.DOS14ROABPShiftEquivTheorem
+import PNP.DOS14ShiftEquivalenceAtlas
+import PNP.KMSY14SmoothRectNonnegRankCore
+import PNP.KMSY14ApproxNonnegEquivTheorem
+import PNP.KMSY14NonnegAmplificationGapCore
+import PNP.KMSY14ApproxNonnegSmoothRectAtlas
+import PNP.MS21SymbolicQBFProofCore
+import PNP.MS21EqualitySeparationTheorem
+import PNP.MS21RectangleAndExpanderIPLB
+import PNP.MS21SymbolicQBFAtlas
+import PNP.SemanticIncrementalBPCore
+import PNP.ThriftyDAGPebblingLBTheorem
+import PNP.WehrGENLowerBoundTheorem
+import PNP.SemanticIncrementalGENAtlas
+import PNP.PetrovOkhotin2NFAtoUFACore
+import PNP.OrderedPrefixTableRankTheorem
+import PNP.PetrovOkhotinOptimalityBarrierTheorem
+import PNP.TwoWayNFAUnambiguousStateAtlas
+import PNP.BF21StructuredDDNNFAndSimpleSmoothCore
+import PNP.BF21FixedVtreeHWBSeparationCore
+import PNP.BF21StructDDNNFToSDDSimulationCore
+import PNP.BF21StructuredDDNNFAtlas
+
 /-!
 # `PNP` — Root Library Index
 This root module re-exports every proof module in the `PNP` Lean 4 library
