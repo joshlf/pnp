@@ -5600,6 +5600,59 @@ import PNP.BF21FixedVtreeHWBSeparationCore
 import PNP.BF21StructDDNNFToSDDSimulationCore
 import PNP.BF21StructuredDDNNFAtlas
 
+import PNP.IK22UFABackwardAndGraphCore
+import PNP.IK22CliqueCocliqueProductBound
+import PNP.IK22UFAComplementTheorem
+import PNP.IK22UFAComplementationAtlas
+import PNP.Knop18BestPartitionCore
+import PNP.Knop18ShiftAndSegerlindLifting
+import PNP.Knop18BestPartSeparations
+import PNP.Knop18BestPartitionAtlas
+import PNP.HankelDeterministicCCCore
+import PNP.HankelPeriodicExpansionCore
+import PNP.HankelDeterministicCCBounds
+import PNP.HankelSymmetricOneWayAtlas
+import PNP.BG21AlgIndepShiftCore
+import PNP.BG21AnyOrderROABPOrbitTheorem
+import PNP.BG21AnyOrderROABPOrbitAtlas
+import PNP.Bollig08DSAOptimalROBPCore
+import PNP.Bollig08DSAOptimalROBPTheorem
+import PNP.DSAOptimalROBPBollig08Atlas
+import PNP.BN13KrawtchoukSymmetrizationCore
+import PNP.BN13PolytopeFarkasCore
+import PNP.BN13SmallBiasROCNFTheorem
+import PNP.BN13SmallBiasROCNFAtlas
+import PNP.Raskin17BitprobeIncrementTheorem
+import PNP.Raskin17BitprobeIncrementAtlas
+import PNP.Egidy23BHPrelimCore
+import PNP.Egidy23DPCoDPUpwardTheorem
+import PNP.Egidy23BHCollapseAndConSatTheorem
+import PNP.Egidy23UpwardTranslationAtlas
+import PNP.DHP22DetCommAndAUY83Core
+import PNP.DHP22RationalRankAndNW95Core
+import PNP.DHP22PubZeroErrorTheorem
+import PNP.DHP22PubZeroErrorAtlas
+import PNP.ACDM20InverseLinearABPRITCore
+import PNP.ACDM20InvertibleImageTheorem
+import PNP.ACDM20TraceImageTheorem
+import PNP.ACDM20NoncommTracePITAtlas
+import PNP.AJS23MonotoneDecisionTreeCore
+import PNP.AJS23QueryHierarchyTheorem
+import PNP.AJS23RestrictedQueryCircuitsCore
+import PNP.AJS23NegationAndCompletenessTheorem
+import PNP.AJS23MonotoneQueryComplexityAtlas
+import PNP.MVS25UCFGModelAndParseSplitCore
+import PNP.MVS25UCFGSetDiscrepancyCore
+import PNP.MVS25UCFGNeatnessAndLowerBoundTheorem
+import PNP.MVS25UCFGSuccinctnessSepAtlas
+import PNP.DY22ExactHyperplaneCoverCore
+import PNP.DY22DisjointnessCoveringTheorem
+import PNP.DY22ExactHyperplaneCoverAtlas
+import PNP.Yabe15BiPolyRankCore
+import PNP.Yabe15ClowDetUpperBoundCore
+import PNP.Yabe15PermHessianInertiaTheorem
+import PNP.Yabe15BiPolyDetComplexityAtlas
+
 /-!
 # `PNP` — Root Library Index
 This root module re-exports every proof module in the `PNP` Lean 4 library
