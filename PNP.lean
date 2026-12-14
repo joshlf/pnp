@@ -5653,6 +5653,60 @@ import PNP.Yabe15ClowDetUpperBoundCore
 import PNP.Yabe15PermHessianInertiaTheorem
 import PNP.Yabe15BiPolyDetComplexityAtlas
 
+import PNP.Raskin18TournamentAndChebyshevCore
+import PNP.Raskin18ModularRemainderCore
+import PNP.Raskin18UnaryUFAComplementTheorem
+import PNP.Raskin18UnaryUFAComplementAtlas
+import PNP.JJ25MultipleConcatUpperBoundCore
+import PNP.JJ25KPlusOneAndKWitnessesCore
+import PNP.JJ25TernaryOptimalityAndBinaryLBTheorem
+import PNP.JJ25MultipleConcatAtlas
+import PNP.IOO21ShiftResPrelimCore
+import PNP.IOO21ShiftResLowerBoundTheorem
+import PNP.IOO21ShiftResolutionAtlas
+import PNP.AWY18OnlineCommProtocolCore
+import PNP.AWY18GroupRangeCellProbeLBCore
+import PNP.AWY18MatrixProductAndMonoidSep
+import PNP.AWY18OnlineCommCellProbeAtlas
+import PNP.DeRugy13FermionantCore
+import PNP.DeRugy13FermionantGadget
+import PNP.DeRugy13FermionantReduction
+import PNP.DeRugy13FermionantAtlas
+import PNP.CS24PolicyCore
+import PNP.CS24IRMRuleSim
+import PNP.CS24IRAndExpansionSim
+import PNP.CS24UniformQBFCertAtlas
+import PNP.Shafiei12ApolarIdealCore
+import PNP.Shafiei12ApolarDetPerm
+import PNP.Shafiei12ApolarPfaffHaf
+import PNP.Shafiei12ApolarIdealAtlas
+import PNP.SigmaPiSigmaIsotropicCore
+import PNP.SigmaPiSigmaComplexLB
+import PNP.SigmaPiSigmaRankAtlas
+import PNP.BD22DAGVisitBoundaryCore
+import PNP.BD22UniversalBoundaryBoundsCore
+import PNP.BD22VisitPartitionIOTheorem
+import PNP.BD22DAGVisitPebblingAtlas
+import PNP.GY15PromiseAutomataModelCore
+import PNP.GY15EvenOddAndAlternationCore
+import PNP.GY15ProbabilisticPromiseSepThm
+import PNP.GY15PromiseAutomataAtlas
+import PNP.DD24EvalMatrixRankCore
+import PNP.DD24FurstenbergPolyMethodCore
+import PNP.DD24TwoSidedFurstenbergAtlas
+import PNP.MLS19PermRegexOptimalityCore
+import PNP.MLS19StirlingRobbinsGrowthCore
+import PNP.MLS19PermRegexBoundsAndOptTheorem
+import PNP.MLS19PermRegexOptimalityAtlas
+import PNP.GMZ23BiasedInfluenceAndDebiasingCore
+import PNP.GMZ23LinearCliqueThresholdCore
+import PNP.GMZ23PlantedCliqueAndAoNTheorem
+import PNP.GMZ23SharpThresholdsAtlas
+import PNP.GJLZ24HDPDAAndExpressivenessCore
+import PNP.GJLZ24AmbiguityAndClosureCore
+import PNP.GJLZ24SuccinctnessAndVPAThm
+import PNP.GJLZ24HDPDAExpressivenessAtlas
+
 /-!
 # `PNP` — Root Library Index
 This root module re-exports every proof module in the `PNP` Lean 4 library
