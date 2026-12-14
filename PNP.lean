@@ -5707,6 +5707,67 @@ import PNP.GJLZ24AmbiguityAndClosureCore
 import PNP.GJLZ24SuccinctnessAndVPAThm
 import PNP.GJLZ24HDPDAExpressivenessAtlas
 
+import PNP.Zhu24SyncLinearConeCore
+import PNP.Zhu24RystsovDigraphGrowthCore
+import PNP.Zhu24TransitiveResetThresholdTheorem
+import PNP.Zhu24TransitiveSyncAutomataAtlas
+import PNP.GK12DigraphIntervalCore
+import PNP.GK12CernyFamilyCollapseCore
+import PNP.GK12IntervalQuotientCernyTheorem
+import PNP.GK12IntervalDigraphSyncAtlas
+import PNP.GHS19DeBruijnFactorEulerCore
+import PNP.GHS19UniformLangStateCompCore
+import PNP.GHS19ConjugateDeBruijnMaxSCTheorem
+import PNP.GHS19MaxStateCompDeBruijnAtlas
+import PNP.AGG21ExactHyperplaneSmallMissCore
+import PNP.AGG21HammingDominationAndAsympCore
+import PNP.AGG21DimensionReductionAndLayerTheorem
+import PNP.AGG21ExactHyperplaneAtlas
+import PNP.CKMSW16StochasticNMFAndPolytopeCore
+import PNP.CKMSW16BilinearNestedTriangleCore
+import PNP.CKMSW16ConstraintPropAndIrrationalNMFTheorem
+import PNP.CKMSW16NMFIrrationalityAtlas
+import PNP.FRT12YannakakisAndRegularFoldCore
+import PNP.FRT12GenericPolygonTranscendenceCore
+import PNP.FRT12GridPolygonRoundingTheorem
+import PNP.FRT12PolygonEFAtlas
+import PNP.Duris12PartiallyBlindModelCore
+import PNP.Duris12HeadHierarchyAndClosureCore
+import PNP.Duris12NLAndEndmarkerSepTheorem
+import PNP.Duris12PartiallyBlindAutomataAtlas
+import PNP.LQ17MatrixSpaceWongCore
+import PNP.LQ17RankCriticalCharacterization
+import PNP.LQ17PrimitiveDecompAndDirectSum
+import PNP.LQ17RankCritMatSpaceAtlas
+import PNP.Rubei24InlineLowerRankCore
+import PNP.Rubei24AffineRankRangeTheorem
+import PNP.Rubei24AntisymAndEchelonRankBounds
+import PNP.Rubei24AffRankRangeAtlas
+import PNP.CGZ20OrderKTensorCore
+import PNP.CGZ20BorderNonAddConstructions
+import PNP.CGZ20OrderDAndDomeBorderRank
+import PNP.CGZ20BorderNonAddAtlas
+import PNP.Plestenjak17BivDetTransformCore
+import PNP.Plestenjak17TriangularPencilAlg
+import PNP.Plestenjak17MinimalDetRepTheorem
+import PNP.Plestenjak17MinDetBivAtlas
+import PNP.GI09PebbleTwoWayCore
+import PNP.GI09PebbleUnaryLowerBound
+import PNP.GI09PebbleLinearTransTheorem
+import PNP.GI09PebbleTwoWayAtlas
+import PNP.KK15NiceTreeDecompAndCSPCore
+import PNP.KK15TreewidthLPIntegralityCore
+import PNP.KK15GraphApplicationsAndTightnessTheorem
+import PNP.KK15TreewidthCSPEFAtlas
+import PNP.DS16LinearRewritingMintermsCore
+import PNP.DS16LinearTerminationAndCoNPCore
+import PNP.DS16MedialCanonicityAndBoundsTheorem
+import PNP.DS16LinearRewritingProofComplexityAtlas
+import PNP.MVZ17SVXNFACore
+import PNP.MVZ17PrimitivePolyOrbitCore
+import PNP.MVZ17SVXNFAStateCompTheorem
+import PNP.MVZ17SVXNFAAtlas
+
 /-!
 # `PNP` — Root Library Index
 This root module re-exports every proof module in the `PNP` Lean 4 library
