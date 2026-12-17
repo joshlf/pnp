@@ -509,6 +509,7 @@ import PNP.BBR94Mod6DegreeUpperBound
 import PNP.BBS86LownessHighnessAndSharpnessTheorem
 import PNP.BBS86SparseOracleAndLowHighCore
 import PNP.BBS86SparsePHCollapseCore
+import PNP.BBranchingPolytopeKakimuraKT18Atlas
 import PNP.BBvHFreeMatrixConcentrationCore
 import PNP.BCC25BoundedDepthHierarchyAtlas
 import PNP.BCC25BoundedTreewidthAndPathwidthCore
@@ -963,6 +964,9 @@ import PNP.Benton95MonoidalAdjunctionCore
 import PNP.Ber76CompleteSetStructureCore
 import PNP.Ber76MachineAndSpeedupModelCore
 import PNP.Ber76SharpnessAndWitnessTheorem
+import PNP.Berczi22HypergraphAndImplicantsCore
+import PNP.Berczi22SubmodularDiodeAndVCTheorem
+import PNP.Berczi22UniqueKeyHornCore
 import PNP.BerkholzGroheSymmetryPCAndMaschkeCore
 import PNP.BerkholzPCSoSSASeparationCore
 import PNP.BerkholzResolutionWidthHardness
@@ -2149,6 +2153,14 @@ import PNP.DvM14SparsificationLowerBoundsAndSharpnessTheorem
 import PNP.Dvir09FiniteFieldKakeyaCore
 import PNP.Dvir09KakeyaMergerExtractorTheorem
 import PNP.Dvir09MultiplicityKakeyaCore
+import PNP.DvorakKoucky21BarringtonCardsAtlas
+import PNP.DvorakKoucky21BarringtonSimTheorem
+import PNP.DvorakKoucky21CardModelCore
+import PNP.DvorakKoucky21OneCardAndRefutationTheorem
+import PNP.DvorakKoucky21RWConstAuxTheorem
+import PNP.DvorakKoucky21SpaceAndRWTheorem
+import PNP.DvorakKoucky21TMSimAndEncodingsTheorem
+import PNP.DvorakKoucky21Theorem11RW1CardTheorem
 import PNP.DynFOAndDynAC0DefinabilityCore
 import PNP.DynamicCellProbePD06Atlas
 import PNP.DynamicConnectivitySketchCellProbeAtlas
@@ -2522,6 +2534,9 @@ import PNP.FriedmanS12ConservationOverIS12
 import PNP.Friedmann09StrategyIterCounterLBCore
 import PNP.Friedmann09StrategyIterCounterLBTheorem
 import PNP.Friedmann11ZielonkaExpLowerBoundCore
+import PNP.FriggstadGao15PrimalDualAndRankLP
+import PNP.FriggstadGao15RankLPLowerBoundAndLSPlus
+import PNP.FriggstadGao15TreeUnsplittableFlowLPCore
 import PNP.FrommerSzyldMultisplittingAsyncAtlas
 import PNP.FsubUndecidablePierce94Atlas
 import PNP.FujishigeYangGrossSubstitutesCore
@@ -3246,6 +3261,10 @@ import PNP.IsolationMatchingRNC2MVV87Atlas
 import PNP.IteratedMatrixMultCore
 import PNP.IterativeRoundingAndDegreeTreeAtlas
 import PNP.IterativeRoundingSndpAndKEcssCore
+import PNP.ItsyksonO24BPHPReorderingLBTheorem
+import PNP.ItsyksonO24OneNBPLiftingCore
+import PNP.ItsyksonO24SymbolicSATAtlas
+import PNP.ItsyksonO24SymbolicSATModelCore
 import PNP.IwamaMorizumi5nUnateLBTheorem
 import PNP.IwamaNagao14TEPBPLowerBoundTheorem
 import PNP.IwamaNagao14TEPRoboCore
@@ -3489,6 +3508,9 @@ import PNP.KaibelPP11AlgAndCoveringNPTheorem
 import PNP.KaibelPP11FixingGeometryCore
 import PNP.KaibelPP11OrbitopalFixingAtlas
 import PNP.KaibelPP11PartitioningFixingCore
+import PNP.KakimuraKT18BBranchingSparsityCore
+import PNP.KakimuraKT18DisjointPackingAndIDPTheorem
+import PNP.KakimuraKT18MultiPhaseGreedyAndTDICore
 import PNP.KaltofenVPFactorClosureTheorem
 import PNP.Kamiyama10ProtocolPartitionAtlas
 import PNP.Kamiyama10ProtocolPartitionIPCore
@@ -3526,6 +3548,9 @@ import PNP.Khaniki22V10NonstandardNWCore
 import PNP.Khaniki22V10NonstandardNWHardness
 import PNP.KharitonovUniformMQTC0Hardness
 import PNP.KhovanskiiBihanSottileFewnomialCore
+import PNP.KikuchiAoto21GlobalAndLocalDerivation
+import PNP.KikuchiAoto21LPOSufficientCompletenessCore
+import PNP.KikuchiAoto21ManySortedLocalCompleteness
 import PNP.Kildall73DistributiveCoincidenceTheorem
 import PNP.Kildall73SemilatticeCFGCore
 import PNP.Kildall73WorklistMFPAndMOPCore
@@ -4221,6 +4246,10 @@ import PNP.NegativeTranslation
 import PNP.NelsonOppenSMTCore79Atlas
 import PNP.NewmanWigdersonFormulaCoverCore
 import PNP.NewmanWigdersonFormulaSizeLB
+import PNP.Nikolaev24CutPolytope1SkeletonAtlas
+import PNP.Nikolaev24CutPolytopeAdjacencyCore
+import PNP.Nikolaev24KPartiteDiameterCliqueTheorem
+import PNP.Nikolaev24SparseCutsAndBRMCore
 import PNP.Nisan91AC0DesignCore
 import PNP.Nisan91AC0UnconditionalPRGTheorem
 import PNP.Nisan91ExactRankCharCore
@@ -4257,6 +4286,7 @@ import PNP.NonShannonConesAndComplexityAtlas
 import PNP.NonStreamingHypothesisRefutationsCore
 import PNP.NonStreamingHypothesisRepairedSpec
 import PNP.NonStreamingSoundnessRepairedAtlas
+import PNP.NonTerminatingTRSSuffCompKikuchiAoto21Atlas
 import PNP.NonUniformJunctionTreeAndHardnessCore
 import PNP.NondetBoundedQueriesBGO89Atlas
 import PNP.NondetCompletenessBHT91Atlas
@@ -5351,6 +5381,10 @@ import PNP.SW86GameTreeDecisionCore
 import PNP.SW86GameTreeLowerBoundTheorem
 import PNP.SW86RandomizedAlphaBetaUBCore
 import PNP.SWPartialDerivativeLinearRankCore
+import PNP.SaitoHirokawa24FlatteningCore
+import PNP.SaitoHirokawa24MPOAndDPSimulationCore
+import PNP.SaitoHirokawa24RelativeDPAndAlmostDominance
+import PNP.SaitoHirokawa24TermsAndSemLabCore
 import PNP.SakaiGreedyShrinkageTheorem
 import PNP.SakaiSymAndCircuitCore
 import PNP.SakaiSymAndDPCore
@@ -5383,6 +5417,10 @@ import PNP.Sch89BPOperatorAndAmplificationCore
 import PNP.Sch89OracleMachineAndClassesCore
 import PNP.Sch89SharpnessAndWitnessTheorem
 import PNP.Sch89UniversalLownessAndPHCollapseCore
+import PNP.SchmitzZ19MinskyToPRVASSTheorem
+import PNP.SchmitzZ19PRVASSModelCore
+import PNP.SchmitzZ19PRVASSUndecidabilityAtlas
+import PNP.SchmitzZ19WeakMonotoneRelationsCore
 import PNP.Schoning83BPPAndCollapseCore
 import PNP.Schoning83IntermediateAndSharpnessTheorem
 import PNP.Schoning83LowHighHierarchyCore
@@ -5515,6 +5553,7 @@ import PNP.SimpleDCFLHierarchyAtlas
 import PNP.SimplexDAGLiftingCore
 import PNP.SimplicialCoboundaryExpansionCore
 import PNP.SimplifiedNPGraphProblemsGJS76Atlas
+import PNP.SimulatingDPBySemLabSaitoHirokawa24Atlas
 import PNP.SimultaneousResourceBoundsPipp79Atlas
 import PNP.SinghLauBoundedDegreeTreeCore
 import PNP.SinglaPriceOfInformationFrugalCore
@@ -5811,6 +5850,7 @@ import PNP.TreeResKAndDynamicalSpaceAtlas
 import PNP.TreeResKAndSpaceCore
 import PNP.TreeResKStrictSizeHierarchy
 import PNP.TreeResXorAndAtlas
+import PNP.TreeUnsplittableFlowLPFriggstadGao15Atlas
 import PNP.TreeVsDAGNearOptimalResolutionAtlas
 import PNP.TreewidthLasserreSharpnessCore
 import PNP.TreewidthPermanentAndPlanarMatchCore
@@ -5890,6 +5930,7 @@ import PNP.UniformTC0ArithmeticLowerBounds
 import PNP.UniformityWithinNC1BIS90Atlas
 import PNP.UniformlyHardDowneyFortnow03Atlas
 import PNP.UniqueDecodabilityMcMillan56Atlas
+import PNP.UniqueKeyHornBerczi22Atlas
 import PNP.UniversalCircuitsValiant76Atlas
 import PNP.UniversalDepth2ApproxAndAC0pCorrelationCore
 import PNP.UniversalMachineNKt
@@ -6063,6 +6104,13 @@ import PNP.Wagner79WadgeReductionCore
 import PNP.Wagner87BinarySearchAndLogQueriesCore
 import PNP.Wagner87CompletenessAndSharpnessTheorem
 import PNP.Wagner87ParallelQueryAndTheta2Core
+import PNP.Waldburger23RoundBasedFootprintCore
+import PNP.Waldburger23RoundBasedPSPACETheorem
+import PNP.Waldburger23RoundBasedQBFCore
+import PNP.Waldburger23RoundlessCoverAndNPCore
+import PNP.Waldburger23RoundlessDichotomyTheorem
+import PNP.Waldburger23SharedMemoryCore
+import PNP.Waldburger23SharedMemoryPRPAtlas
 import PNP.WaringRankFixedParamDeborderingAtlas
 import PNP.Wat92CollapseAndExpSeparationCore
 import PNP.Wat92OneTTSparseAndLeftSetCore
