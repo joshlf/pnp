@@ -6498,6 +6498,22 @@ import PNP.DaviaudPT25BoundednessAndPSPACECore
 import PNP.DaviaudPT25PSPACEHardnessCore
 import PNP.DaviaudPT25HardnessTransducerCore
 import PNP.DaviaudPT25BigOPSPACEAtlas
+import PNP.AlmagorBHT20ParamOCNCore
+import PNP.AlmagorBHT20UndecidabilityCore
+import PNP.AlmagorBHT20UnaryLinearFormsCore
+import PNP.AlmagorBHT20UnaryUnivCore
+import PNP.AlmagorBHT20UnaryBoundedUnivCore
+import PNP.AlmagorBHT20DetOCNCore
+import PNP.AlmagorBHT20UnambOCNCore
+import PNP.AlmagorBHT20ParamOCNTheorem
+import PNP.HelmiHW16RenamingModelCore
+import PNP.HelmiHW16RenamingLowerBoundsCore
+import PNP.HelmiHW16OneShotLowerBoundCore
+import PNP.HelmiHW16ObsFreeAtomicCore
+import PNP.HelmiHW16ObsFreeUpperCore
+import PNP.HelmiHW16WaitFreeAtomicCore
+import PNP.HelmiHW16WaitFreeUpperCore
+import PNP.HelmiHW16AdaptiveRenamingAtlas
 
 /-!
 # `PNP` — Root Library Index
