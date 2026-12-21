@@ -6546,6 +6546,10 @@ import PNP.Garg21UniformMorphicWordsCore
 import PNP.Garg21ZPhiAndFibonacciBeattyCore
 import PNP.Garg21FibonacciAntipowersTheorem
 import PNP.Garg21AntipowersAtlas
+import PNP.Zantema12DistinctDiamondCore
+import PNP.Zantema12OrthogonalTRSCore
+import PNP.Zantema12BinaryArithmeticTheorem
+import PNP.StrategyIndependentRewritingZantema12Atlas
 
 /-!
 # `PNP` — Root Library Index

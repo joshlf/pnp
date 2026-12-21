@@ -5952,6 +5952,7 @@ import PNP.StrassenDegreeGeometrySuperlinearLB
 import PNP.StrassenDivisionEliminationTheorem
 import PNP.StrassenHomogenizationCore
 import PNP.StrassenTruncatedSeriesInversionCore
+import PNP.StrategyIndependentRewritingZantema12Atlas
 import PNP.StreamingHypothesisRefutationCore
 import PNP.StreamingLowerBoundsRepairedSpec
 import PNP.StreamingMultiPassMNSWMatchCore
@@ -6525,6 +6526,9 @@ import PNP.ZPPNPCollapseKoblerWatanabe98Atlas
 import PNP.Zachos88CollapseAndSharpnessTheorem
 import PNP.Zachos88ProbQuantifierCore
 import PNP.Zachos88SwappingAndAmplifyCore
+import PNP.Zantema12BinaryArithmeticTheorem
+import PNP.Zantema12DistinctDiamondCore
+import PNP.Zantema12OrthogonalTRSCore
 import PNP.ZeroErrorAndIndexCodingAtlas
 import PNP.ZeroFreePartitionAndPhaseAtlas
 import PNP.ZeumeSchwentickDynPropSeparationCore
