@@ -1978,8 +1978,11 @@ import PNP.CuttingPlanesWordArith
 import PNP.Cytron91DominanceFrontierSSACore
 import PNP.Cytron91DominatorTreeCore
 import PNP.Cytron91MinimalSSASemanticsTheorem
+import PNP.Czajka19ComparisonCandidatesCore
 import PNP.Czajka19ExtendedIRewritingCore
 import PNP.Czajka19GirardCandidatesSNTheorem
+import PNP.Czajka19IPC2TerminationAndRefutations
+import PNP.Czajka19PolymorphicFunctionSymbolsTheorem
 import PNP.Czajka19SystemFomegaBetaSNCore
 import PNP.CzerwinskiDGHJSS23ComplementTheorem
 import PNP.CzerwinskiDGHJSS23ConcatenationLowerBound
@@ -4991,6 +4994,7 @@ import PNP.PolyHierarchyStockmeyer76Atlas
 import PNP.PolyIsoTypesMahaneyYoung85Atlas
 import PNP.PolyReducibilitiesLLS74Atlas
 import PNP.PolyTimeTransducerBridge
+import PNP.PolymorphicHOTermIPC2Czajka19Atlas
 import PNP.PolymorphicHOTermSNCzajka19Atlas
 import PNP.PolymorphicTypesMilner78Atlas
 import PNP.PolynomialCalculusDistinctPrimesAtlas
