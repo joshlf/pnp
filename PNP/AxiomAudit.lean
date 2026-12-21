@@ -1021,6 +1021,9 @@ import PNP.BeyersdorffGalesiLauriaCliqueDPLLLB
 import PNP.BeyondMignonRessayreDetCompAtlas
 import PNP.BigCrunchOraclesBFFT01Atlas
 import PNP.BijectivePebbleGameAndCountingLogicCore
+import PNP.BilleFG24LZ77AndSamplingCore
+import PNP.BilleFG24SubstringSampleCompressionAtlas
+import PNP.BilleFG24UpperAndTightBoundsTheorem
 import PNP.BinaryAssignmentEnumeration
 import PNP.BinaryBlock
 import PNP.BinaryBooleanize
@@ -5645,6 +5648,9 @@ import PNP.SW86GameTreeDecisionCore
 import PNP.SW86GameTreeLowerBoundTheorem
 import PNP.SW86RandomizedAlphaBetaUBCore
 import PNP.SWPartialDerivativeLinearRankCore
+import PNP.Saarela17PowerProductCommutationTheorem
+import PNP.Saarela17PrefixSumAndZeroSumMonoidCore
+import PNP.Saarela17WordEquationsPowerProductAtlas
 import PNP.SaitoHirokawa24FlatteningCore
 import PNP.SaitoHirokawa24MPOAndDPSimulationCore
 import PNP.SaitoHirokawa24RelativeDPAndAlmostDominance
@@ -5691,6 +5697,10 @@ import PNP.SchmidtSabel21SyncLockSeparationAtlas
 import PNP.SchmidtSabel21ThreeLockTranslationTheorem
 import PNP.SchmidtSabel21TwoLockImpossibilityTheorem
 import PNP.SchmidtSabel21TwoLockReductionCore
+import PNP.SchmitzS24CoverabilityBoundsAtlas
+import PNP.SchmitzS24InvertibleAffineNetsCore
+import PNP.SchmitzS24OrderIdealsAndThinnessCore
+import PNP.SchmitzS24StronglyMonotoneChainsTheorem
 import PNP.SchmitzZ19MinskyToPRVASSTheorem
 import PNP.SchmitzZ19PRVASSModelCore
 import PNP.SchmitzZ19PRVASSUndecidabilityAtlas

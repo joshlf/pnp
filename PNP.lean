@@ -6532,6 +6532,16 @@ import PNP.KranjcLMS15TernarySquareFreeCore
 import PNP.KranjcLMS15KThueConstructionCore
 import PNP.KranjcLMS15CyclicTwoThueTheorem
 import PNP.KranjcLMS15KThueAtlas
+import PNP.BilleFG24LZ77AndSamplingCore
+import PNP.BilleFG24UpperAndTightBoundsTheorem
+import PNP.BilleFG24SubstringSampleCompressionAtlas
+import PNP.SchmitzS24OrderIdealsAndThinnessCore
+import PNP.SchmitzS24StronglyMonotoneChainsTheorem
+import PNP.SchmitzS24InvertibleAffineNetsCore
+import PNP.SchmitzS24CoverabilityBoundsAtlas
+import PNP.Saarela17PrefixSumAndZeroSumMonoidCore
+import PNP.Saarela17PowerProductCommutationTheorem
+import PNP.Saarela17WordEquationsPowerProductAtlas
 
 /-!
 # `PNP` — Root Library Index
