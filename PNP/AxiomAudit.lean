@@ -3997,6 +3997,7 @@ import PNP.LandsbergRessayreEquivDetCore
 import PNP.LandsbergThreeNSquaredMatMulLB
 import PNP.LanguageTransport
 import PNP.LarsenWilliamsOMvPolyMethodCore
+import PNP.LatinSquareOverlapFreeTompkins07Atlas
 import PNP.LatticeNPInterCoNPAndBarriersAtlas
 import PNP.LatticeNonHardnessCollapseBarriersCore
 import PNP.Lau12DiagonalFlipRamseyGraphCore
@@ -6127,6 +6128,8 @@ import PNP.Tomon25BlockyDegeneracyCore
 import PNP.Tomon25CHHS23OptimalUpgradeTheorem
 import PNP.Tomon25FactorizationZarankiewiczAtlas
 import PNP.Tomon25SpectralGamma2LBCore
+import PNP.Tompkins07LatinSquareTilingCore
+import PNP.Tompkins07OverlapFreeTheorem
 import PNP.TopologicalSignRankAndVPAtlas
 import PNP.TotalSearchComplexityMegiddoPapadimitriou91Atlas
 import PNP.TotalSymbolSpaceLowerBoundsAndAtlas
