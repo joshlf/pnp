@@ -6542,6 +6542,10 @@ import PNP.SchmitzS24CoverabilityBoundsAtlas
 import PNP.Saarela17PrefixSumAndZeroSumMonoidCore
 import PNP.Saarela17PowerProductCommutationTheorem
 import PNP.Saarela17WordEquationsPowerProductAtlas
+import PNP.Garg21UniformMorphicWordsCore
+import PNP.Garg21ZPhiAndFibonacciBeattyCore
+import PNP.Garg21FibonacciAntipowersTheorem
+import PNP.Garg21AntipowersAtlas
 
 /-!
 # `PNP` — Root Library Index

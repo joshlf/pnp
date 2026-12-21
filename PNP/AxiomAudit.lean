@@ -2907,6 +2907,10 @@ import PNP.GantyGV19MooreFixpointIsoTheorem
 import PNP.GapHittingSetAndMPWETHCore
 import PNP.GapLPLDetAllenderOgihara96Atlas
 import PNP.GapSVPGapCVPInNPInterCoNPTheorem
+import PNP.Garg21AntipowersAtlas
+import PNP.Garg21FibonacciAntipowersTheorem
+import PNP.Garg21UniformMorphicWordsCore
+import PNP.Garg21ZPhiAndFibonacciBeattyCore
 import PNP.GargVaziraniYannakakisMulticutCore
 import PNP.GascaPenaNevilleTotalPositivityTheorem
 import PNP.GaussianStabilityInverseAndCubeAtlas
