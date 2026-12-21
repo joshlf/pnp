@@ -2340,6 +2340,10 @@ import PNP.Gill77ProbMachineAndClassesCore
 import PNP.Gill77ProbMachineModelCore
 import PNP.Gill77SharpnessAndWitnessTheorem
 import PNP.GlaserPfetschUnboundedSPLBCore
+import PNP.GlenH10AbelianPowerCore
+import PNP.GlenH10CrucialAbelianAtlas
+import PNP.GlenH10CubeLowerBound
+import PNP.GlenH10GeneralConstruction
 import PNP.GlinskihItsyksonExpanderLBTheorem
 import PNP.GlinskihItsyksonTseitinNBPCore
 import PNP.GoIPartialInvolutionTraceCore
