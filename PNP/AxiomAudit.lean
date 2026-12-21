@@ -2941,6 +2941,12 @@ import PNP.Geuvers25BranchingApartnessTheorem
 import PNP.Geuvers25BranchingBisimAtlas
 import PNP.Geuvers25PHMLUEliminationCore
 import PNP.Geuvers25StrongPHMLCore
+import PNP.GhilardiGK22CompletionTheorem
+import PNP.GhilardiGK22CondDagSaturationCore
+import PNP.GhilardiGK22EUFSyntaxAndDagCore
+import PNP.GhilardiGK22Example45LowerBound
+import PNP.GhilardiGK22TableauxAlgorithmCore
+import PNP.GhilardiGK22UniformInterpolantsAtlas
 import PNP.Gill77PPCompletenessAndClosuresCore
 import PNP.Gill77ProbMachineAndClassesCore
 import PNP.Gill77ProbMachineModelCore
@@ -3672,6 +3678,10 @@ import PNP.KarchmerWigderson93ModPBPDetCore
 import PNP.KarchmerWigderson93NeciporukEDLowerBound
 import PNP.KarchmerWigderson93SpanModPLCore
 import PNP.Karger00GMW24TwoRespectingCutCore
+import PNP.KarkkainenKN17DomainsAndGroupsCore
+import PNP.KarkkainenKN17LyndonLZFoundationsCore
+import PNP.KarkkainenKN17LyndonLZSizeAtlas
+import PNP.KarkkainenKN17UpperBoundTheorem
 import PNP.KarninShpilka09BoundedDepth3ReconstructCore
 import PNP.KarpinskiMacintyreKoiranSigmoidalLBCore
 import PNP.Kavitha16BellmanFordWitnessCore
@@ -3809,6 +3819,10 @@ import PNP.KrajicekResKWPHPSwitchCore
 import PNP.KrajicekS22IndependenceBridge
 import PNP.KrajicekSipserAndDepthHierarchyCore
 import PNP.KrajicekWPHPBoundedArithAndSeparations
+import PNP.KranjcLMS15CyclicTwoThueTheorem
+import PNP.KranjcLMS15KThueAtlas
+import PNP.KranjcLMS15KThueConstructionCore
+import PNP.KranjcLMS15TernarySquareFreeCore
 import PNP.KrauseWaackExpDepth2LowerBounds
 import PNP.KrauseWaackSymBottomGateCore
 import PNP.KrauseWaackVariationRankCore
@@ -4003,6 +4017,10 @@ import PNP.LhoteMS19SemigroupCore
 import PNP.LhoteMS19UniformisationStrengthTheorem
 import PNP.Li13GuhaKhuller99UFLThresholdCore
 import PNP.Li23FlipFlopSumsetRamseyCore
+import PNP.LiIZ21CertComplexityTheorem
+import PNP.LiIZ21NestedCanalizingCore
+import PNP.LiIZ21SymmetryAndCombinatoricsCore
+import PNP.LiIZ21SymmetryAndCountAtlas
 import PNP.LiOliveiraBoundedAlternationWitnessing
 import PNP.LiSvensson16PseudoApproxKMedianCore
 import PNP.LiTzameretWangCertVerify
