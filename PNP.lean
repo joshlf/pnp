@@ -6550,6 +6550,10 @@ import PNP.Zantema12DistinctDiamondCore
 import PNP.Zantema12OrthogonalTRSCore
 import PNP.Zantema12BinaryArithmeticTheorem
 import PNP.StrategyIndependentRewritingZantema12Atlas
+import PNP.HiwatashiN23ProtocolCore
+import PNP.HiwatashiN23OnlineOptimalLB
+import PNP.HiwatashiN23CommOptimalLB
+import PNP.HiwatashiN23CorrelatedRandomnessAtlas
 
 /-!
 # `PNP` — Root Library Index

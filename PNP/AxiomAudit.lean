@@ -3241,6 +3241,10 @@ import PNP.HiraharaUnivInterpCore
 import PNP.HirokawaMiddeldorp15BasicNormalizationTheorem
 import PNP.HirokawaMiddeldorp15LeftmostOutermostTheorem
 import PNP.HirokawaMiddeldorp15PositionOrderCore
+import PNP.HiwatashiN23CommOptimalLB
+import PNP.HiwatashiN23CorrelatedRandomnessAtlas
+import PNP.HiwatashiN23OnlineOptimalLB
+import PNP.HiwatashiN23ProtocolCore
 import PNP.Hoare78AlgebraicLawsDeadlockTheorem
 import PNP.Hoare78CSPSyntaxTraceCore
 import PNP.Hoare78FailuresRefinementCore
