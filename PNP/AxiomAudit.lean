@@ -2389,6 +2389,12 @@ import PNP.Engelfriet20PushdownStorageCore
 import PNP.Engelfriet20StoragePairCore
 import PNP.Engelfriet20StringGraphCore
 import PNP.Engelfriet20TransductionsCore
+import PNP.EngelfrietH07LogicToPebbleCore
+import PNP.EngelfrietH07NestedPebbleDTCAtlas
+import PNP.EngelfrietH07PebbleBlockCore
+import PNP.EngelfrietH07PebbleToLogicCore
+import PNP.EngelfrietH07StratificationCore
+import PNP.EngelfrietH07TreeAndLogicCore
 import PNP.EnumerationReliabilityValiant79Atlas
 import PNP.EnumerativeCountingCH89Atlas
 import PNP.EpisodicTabularRLMinimaxLowerBoundsAtlas

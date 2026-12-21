@@ -1898,6 +1898,12 @@ import PNP.EllipticPointCountAndPrimalityAtlas
 import PNP.ElusiveFunctionsArithmeticAtlas
 import PNP.ElusivePolynomialMapsCore
 import PNP.EnergyPlusFlowTimeAmortizedCore
+import PNP.EngelfrietH07LogicToPebbleCore
+import PNP.EngelfrietH07NestedPebbleDTCAtlas
+import PNP.EngelfrietH07PebbleBlockCore
+import PNP.EngelfrietH07PebbleToLogicCore
+import PNP.EngelfrietH07StratificationCore
+import PNP.EngelfrietH07TreeAndLogicCore
 import PNP.EnumerationReliabilityValiant79Atlas
 import PNP.EnumerativeCountingCH89Atlas
 import PNP.EpisodicTabularRLMinimaxLowerBoundsAtlas
