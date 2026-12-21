@@ -6554,6 +6554,10 @@ import PNP.HiwatashiN23ProtocolCore
 import PNP.HiwatashiN23OnlineOptimalLB
 import PNP.HiwatashiN23CommOptimalLB
 import PNP.HiwatashiN23CorrelatedRandomnessAtlas
+import PNP.Valyuzhenich14ClassQlAndLexCore
+import PNP.Valyuzhenich14ConjugacyAndChiCore
+import PNP.Valyuzhenich14SpecialWordsAndComplexityTheorem
+import PNP.MorphicPermutationComplexityValyuzhenich14Atlas
 
 /-!
 # `PNP` — Root Library Index

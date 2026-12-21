@@ -4382,6 +4382,7 @@ import PNP.Moore56GedankenExperimentsTheorem
 import PNP.Moore56HomingAndSyncCore
 import PNP.Moore56SequentialMachineCore
 import PNP.MorgensternBoundedCoeffLinearLB
+import PNP.MorphicPermutationComplexityValyuzhenich14Atlas
 import PNP.MoseleyWang17DualRevenueAvgLinkCore
 import PNP.Moshkovitz15PGCAndDinurSteurerSetCoverCore
 import PNP.MovingPacketActions
@@ -6334,6 +6335,9 @@ import PNP.Valiant84RandomFormulaTreeCore
 import PNP.Valiant84ShortMonotoneMajTheorem
 import PNP.ValiantPermanentAssembly
 import PNP.ValiantPermanentSelfReduce
+import PNP.Valyuzhenich14ClassQlAndLexCore
+import PNP.Valyuzhenich14ConjugacyAndChiCore
+import PNP.Valyuzhenich14SpecialWordsAndComplexityTheorem
 import PNP.VamosSecretSharingAndCsirmazBarrierCore
 import PNP.VariationRankDepth2ThresholdAtlas
 import PNP.Vavasis09BoundedIntermediateSimplexCore
