@@ -2442,6 +2442,10 @@ import PNP.Grolmusz00CompositeModSetSystemCore
 import PNP.GromovTopologicalOverlapTheorem
 import PNP.GroupEntropyAndSubspaceRankHierarchyCore
 import PNP.GroupEntropySubspaceCore
+import PNP.Grout10AbsolutePointsTheorem
+import PNP.Grout10CongruenceAndReducedCore
+import PNP.Grout10ExplicitAndPolarityCore
+import PNP.Grout10FiniteFieldMinRankAtlas
 import PNP.GuardedCommandsDijkstra75Atlas
 import PNP.GuptaNagarajanOuterInnerProbingCRSCore
 import PNP.HAClassicalEmbedding
