@@ -3385,6 +3385,12 @@ import PNP.IdealProofSystemAndValiant
 import PNP.IdealProofSystemCore
 import PNP.IdealProofSystemSimulations
 import PNP.IdealRankBoundSaxenaSeshadhri11Atlas
+import PNP.IkenmeyerL16DetComplexityCore
+import PNP.IkenmeyerL16MahajanVinayClowTheorem
+import PNP.IkenmeyerL16MultilinearIMMTheorem
+import PNP.IkenmeyerL16PermDetModelsAtlas
+import PNP.IkenmeyerL16RankOneDetBaseCore
+import PNP.IkenmeyerL16RankOneDetImpossibility
 import PNP.IkenmeyerPanovaRectKroneckerCore
 import PNP.IlangoLiWilliamsPV1SeparationCore
 import PNP.Imbs15BitwiseConsensusAtlas
