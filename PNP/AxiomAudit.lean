@@ -3232,6 +3232,10 @@ import PNP.Heller86BPPExpCollapseAndSharpnessTheorem
 import PNP.Heller86RandomCodingOracleCore
 import PNP.Heller86RelBPPAndExpCore
 import PNP.Hellman80FiatNaor00InversionTradeoffCore
+import PNP.HellouinP25ConeLabyrinthAndAtlas
+import PNP.HellouinP25PlaneWalkingCore
+import PNP.HellouinP25SoficStrictnessCore
+import PNP.HellouinP25SunnySideUpSeparationCore
 import PNP.HelmiHPW11CoveringLowerBounds
 import PNP.HelmiHPW11OneShotAlgorithmsTheorem
 import PNP.HelmiHPW11TimestampModelCore
