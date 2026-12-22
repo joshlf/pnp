@@ -379,6 +379,8 @@ import PNP.AlternatingSpeedupDymondTompa85Atlas
 import PNP.AlternatingTimeLogicAHK02Atlas
 import PNP.AlternationCKS81Atlas
 import PNP.AlwaysGoLeftAndHeavilyLoadedGapCore
+import PNP.AmanoT05BinaryPopcountIntervalCore
+import PNP.AmanoT05MonotoneThresholdDistanceAtlas
 import PNP.AmortizedClosureResXorLiftingAtlas
 import PNP.AnalyticCombinatoricsAndVNPChasmAtlas
 import PNP.AnalyticDFiniteAndAlgebraicSeriesCore
