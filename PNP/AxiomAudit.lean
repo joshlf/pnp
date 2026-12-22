@@ -4442,6 +4442,9 @@ import PNP.Moore56SequentialMachineCore
 import PNP.MorgensternBoundedCoeffLinearLB
 import PNP.MorphicPermutationComplexityValyuzhenich14Atlas
 import PNP.MoseleyWang17DualRevenueAvgLinkCore
+import PNP.MoserSW08ContextDependentEquiv
+import PNP.MoserSW08MatrixAndTMICore
+import PNP.MoserSW08MatrixCDAAtlas
 import PNP.Moshkovitz15PGCAndDinurSteurerSetCoverCore
 import PNP.MovingPacketActions
 import PNP.MovingPacketBlocks
