@@ -4527,6 +4527,13 @@ import PNP.NW95SuperlinearLogRankSepTheorem
 import PNP.NW97Depth3AndMonotoneArithLBTheorem
 import PNP.NW97HomogDepth3SymPolyLBCore
 import PNP.NW97PartialDerivativeDimCore
+import PNP.NakamuraDN20VSSDDApplyTheorem
+import PNP.NakamuraDN20VSSDDAtlas
+import PNP.NakamuraDN20VSSDDCore
+import PNP.NakamuraDN20VSSDDExpSepTheorem
+import PNP.NakamuraDN20VSSDDQueriesTheorem
+import PNP.NakamuraDN20VSSDDTrimApplyTheorem
+import PNP.NakamuraDN20VSSDDTrimCore
 import PNP.NakamuraND24FamilyAlgebraBlowupTheorem
 import PNP.NakamuraND24PermChebyshevLB
 import PNP.NakamuraND24ZDDCore
