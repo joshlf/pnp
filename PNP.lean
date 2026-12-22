@@ -836,6 +836,10 @@ import PNP.BenSassonDAGSizeSpaceTradeoffs
 import PNP.BenSassonImpagliazzoRandomPCRLB
 import PNP.BenSassonTreeSpaceLowerBounds
 import PNP.BenSassonTreeVsDAGSpaceCore
+import PNP.BenchetritFHW16BoundedCGRankTheorem
+import PNP.BenchetritFHW16ChvatalClosureAndFacesCore
+import PNP.BenchetritFHW16NotchGapAndProp7Core
+import PNP.BenchetritFHW16ZeroOneCGRankAtlas
 import PNP.BenderFarachColton00PlusMinusRMQCore
 import PNP.Bentley75LeeWong77KdTreeLBCore
 import PNP.Benton95ComonadAndSoundnessTheorem
