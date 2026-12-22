@@ -2795,6 +2795,12 @@ import PNP.JacksonQuasiReversibilityCore
 import PNP.JainSkewSupermodularUncrossingCore
 import PNP.JainVazirani01KMedianBiPointCore
 import PNP.JainVazirani01UFLPrimalDualLMPCore
+import PNP.JansenQS10HierarchyAndOrderLB
+import PNP.JansenQS10OABPAtlas
+import PNP.JansenQS10OABPCore
+import PNP.JansenQS10OABPRankAndDecomp
+import PNP.JansenQS10OddIntervalAndPermDetLB
+import PNP.JansenQS10OddIntervalLB
 import PNP.JerabekAPC1FactoringAndSqrtWitness
 import PNP.JerabekCutFreeKSQuasiPolySim
 import PNP.JerabekModSqrtToFactoringReduction
