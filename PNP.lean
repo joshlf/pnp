@@ -254,6 +254,9 @@ import PNP.AguileraKT17SetCoverAdjacencyAtlas
 import PNP.AguileraKT17SetCoverPolyhedronCore
 import PNP.AhlswedeKhachatrian97CompleteIntersect
 import PNP.Ahmadian19KMeansPrimalDualLMPCore
+import PNP.Aichinger23AbsorbingSparsityCore
+import PNP.Aichinger23SparsePolyPITAndSystems
+import PNP.Aichinger23SparsePolyPITAtlas
 import PNP.AilonCharikar11HierPivotLpUltrametricCore
 import PNP.Ajtai05BooleanBPCore
 import PNP.Ajtai05NonlinearBPLowerBoundTheorem
