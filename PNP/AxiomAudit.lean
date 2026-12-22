@@ -3298,6 +3298,10 @@ import PNP.HozaLv25INWIncomparabilityCore
 import PNP.HozaLv25SumOfINWAtlas
 import PNP.HozaLv25SumOfINWRobustCore
 import PNP.HozaLv25SumsetSmallBiasBarrier
+import PNP.Hrubes11CommutativeComplexityAtlas
+import PNP.Hrubes11CommutatorIdealCore
+import PNP.Hrubes11LinearFormAndProofBridgeTheorem
+import PNP.Hrubes11QuadraticCommComplexityTheorem
 import PNP.HrubesModalFregeLowerBounds
 import PNP.HrubesPudlakRandomCNFCPLB
 import PNP.HrubesTzameretArithProofCore
