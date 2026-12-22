@@ -792,6 +792,10 @@ import PNP.BackpressureMaxWeightLyapunovCore
 import PNP.BagTreeCompactionCore
 import PNP.BalancedAllocationsLayeredInductionCore
 import PNP.BalancedTreeFregeDivConq
+import PNP.BarrettVHL05BilinearRankCore
+import PNP.BarrettVHL05FiniteFieldForbTheorem
+import PNP.BarrettVHL05MinRankTwoAtlas
+import PNP.BarrettVHL05StructuralForbCore
 import PNP.BarvinokTaylorLogZeroFreeCore
 import PNP.BasisFormulaBalancing
 import PNP.BassilySmithShuffleSeparationCore
